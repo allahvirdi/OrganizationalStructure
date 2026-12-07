@@ -82,6 +82,13 @@ export default function ThemeRegistry({ children }: { children: React.ReactNode 
 
   const theme = React.useMemo(() => createAppTheme(mode), [mode]);
 
+  React.useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("dark", mode === "dark");
+    root.style.backgroundColor = mode === "dark" ? "#020617" : "#f8fafc";
+    root.style.colorScheme = mode;
+  }, [mode]);
+
   const toggleMode = React.useCallback(() => {
     try {
       const current = getColorModeSnapshot();

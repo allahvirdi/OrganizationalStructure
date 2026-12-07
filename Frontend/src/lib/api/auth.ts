@@ -106,16 +106,23 @@ export interface MfaStatusDto {
   methods: Array<{
     id: string;
     methodType: string;
-    isVerified: boolean;
-    createdAt: string;
+    isEnabled?: boolean;
+    isVerified?: boolean;
+    lastVerifiedAt?: string;
+    createdAt?: string;
   }>;
+  remainingBackupCodes?: number;
 }
 
 /** پاسخ فعال‌سازی Google Authenticator. */
 export interface EnableMfaResponse {
-  mfaMethodId: string;
-  secretKey: string;
-  qrCodeUri: string;
+  methodType?: string;
+  isEnabled?: boolean;
+  secret?: string;
+  secretKey?: string;
+  qrCodeUri?: string;
+  qrCodeImage?: string;
+  mfaMethodId?: string;
 }
 
 /** دریافت وضعیت 2FA از IAM. */

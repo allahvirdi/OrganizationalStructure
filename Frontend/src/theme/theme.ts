@@ -83,24 +83,24 @@ export function createAppTheme(mode: PaletteMode) {
         paper: isDark ? "#0f172a" : "#ffffff",
       },
       text: {
-        primary: isDark ? "#ffffff" : ink[900],
-        secondary: isDark ? ink[300] : ink[500],
+        primary: isDark ? "#f8fafc" : ink[900],
+        secondary: isDark ? ink[300] : ink[600],
       },
       divider: line,
     },
     typography: {
       fontFamily: fontStack,
       button: { fontFamily: fontStack, fontWeight: 700, textTransform: "none" },
-      body1: { fontWeight: 400 },
-      body2: { fontWeight: 500 },
-      subtitle1: { fontWeight: 700 },
-      subtitle2: { fontWeight: 700 },
-      h1: { fontWeight: 800 },
-      h2: { fontWeight: 800 },
-      h3: { fontWeight: 700 },
-      h4: { fontWeight: 700 },
-      h5: { fontWeight: 700 },
-      h6: { fontWeight: 700 },
+      body1: { fontFamily: fontStack, fontSize: "0.875rem", fontWeight: 400 },
+      body2: { fontFamily: fontStack, fontSize: "0.8125rem", fontWeight: 500 },
+      subtitle1: { fontFamily: fontStack, fontWeight: 700 },
+      subtitle2: { fontFamily: fontStack, fontWeight: 700 },
+      h1: { fontFamily: fontStack, fontWeight: 800 },
+      h2: { fontFamily: fontStack, fontWeight: 800 },
+      h3: { fontFamily: fontStack, fontWeight: 700 },
+      h4: { fontFamily: fontStack, fontWeight: 700 },
+      h5: { fontFamily: fontStack, fontWeight: 700 },
+      h6: { fontFamily: fontStack, fontWeight: 700 },
     },
     shape: {
       // sx numeric radii use this multiplier; component overrides below use pixels.
@@ -125,11 +125,36 @@ export function createAppTheme(mode: PaletteMode) {
       /**
        * سطح کارت قالب (.surface): گوشی ۱۶ + حاشیه + سایه card.
        */
+      MuiTableHead: {
+        styleOverrides: {
+          root: {
+            backgroundColor: isDark ? ink[800] : ink[50],
+          },
+        },
+      },
+      MuiTableRow: {
+        styleOverrides: {
+          root: {
+            "&:hover": {
+              backgroundColor: isDark ? "rgba(30, 41, 59, 0.45)" : "rgba(248, 250, 252, 0.85)",
+            },
+          },
+        },
+      },
       MuiTableCell: {
         styleOverrides: {
+          root: {
+            fontSize: 13,
+            color: isDark ? ink[100] : ink[900],
+            borderColor: isDark ? ink[800] : ink[200],
+            padding: "12px 16px",
+          },
           head: {
+            fontSize: 12,
             fontWeight: 700,
+            color: isDark ? ink[200] : ink[700],
             whiteSpace: "nowrap",
+            backgroundColor: isDark ? ink[800] : ink[50],
           },
         },
       },
@@ -138,48 +163,74 @@ export function createAppTheme(mode: PaletteMode) {
           root: {
             borderRadius: 16,
             border: "1px solid",
-            borderColor: line,
+            borderColor: isDark ? ink[800] : ink[200],
             backgroundImage: "none",
-            boxShadow: shadowCard,
+            boxShadow: "0 1px 3px rgba(15, 23, 42, 0.04)",
+          },
+        },
+      },
+      MuiChip: {
+        styleOverrides: {
+          root: {
+            borderRadius: 8,
+            fontWeight: 600,
+            fontSize: 12,
           },
         },
       },
       /**
-       * دکمه قالب: ارتفاع ۴۴px، گوشی ۱۲، برند-۶۰۰ با هاور برند-۷۰۰.
+       * دکمه قالب: ارتفاع ۳۸px، گوشی ۱۰، برند-۶۰۰ با هاور برند-۷۰۰.
        */
       MuiButton: {
         styleOverrides: {
           root: {
-            borderRadius: 12,
-            minHeight: 44,
-            paddingInline: 20,
-            fontSize: 13,
+            borderRadius: 10,
+            minHeight: 38,
+            paddingInline: 16,
+            fontSize: 12.5,
+            fontWeight: 700,
             "&.MuiButton-contained.MuiButton-colorPrimary": {
               backgroundColor: brand[600],
-              boxShadow: "0 8px 20px rgba(37, 99, 235, 0.22)",
+              boxShadow: "0 4px 12px rgba(37, 99, 235, 0.2)",
               "&:hover": { backgroundColor: brand[700] },
             },
           },
         },
       },
+      MuiInputLabel: {
+        styleOverrides: {
+          root: {
+            fontSize: 13,
+            fontWeight: 600,
+            color: isDark ? ink[300] : ink[600],
+          },
+        },
+      },
       /**
-       * ورودی قالب (.input): ارتفاع ۴۴px، گوشی ۱۲، فوکوس برند-۵۰۰ با حلقه ۴px.
+       * ورودی قالب (.input): گوشی ۱۰، فوکوس برند-۵۰۰ بدون شکستن فیلدهای چندخطی.
        */
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            height: 44,
-            borderRadius: 12,
-            backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#ffffff",
-            "& fieldset": { borderColor: isDark ? "rgba(255,255,255,0.1)" : ink[200] },
+            borderRadius: 10,
+            fontSize: 13,
+            color: isDark ? ink[100] : ink[900],
+            backgroundColor: isDark ? ink[800] : "#ffffff",
+            "&:not(.MuiInputBase-multiline)": {
+              minHeight: 40,
+            },
+            "& fieldset": { borderColor: isDark ? ink[700] : ink[200] },
             "&:hover .MuiOutlinedInput-notchedOutline": {
-              borderColor: isDark ? "rgba(255,255,255,0.16)" : ink[300],
+              borderColor: isDark ? ink[500] : ink[300],
             },
             "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
               borderColor: brand[500],
-              borderWidth: 1,
-              boxShadow: "0 0 0 4px rgba(37, 99, 235, 0.12)",
+              borderWidth: 1.5,
+              boxShadow: "0 0 0 3px rgba(37, 99, 235, 0.12)",
             },
+          },
+          input: {
+            padding: "9px 12px",
           },
         },
       },

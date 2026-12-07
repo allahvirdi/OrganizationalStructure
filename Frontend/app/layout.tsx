@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
          */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var m=window.localStorage.getItem('orgstructure-color-mode');var d=document.documentElement;if(m==='dark'){d.style.backgroundColor='#111b22';d.style.colorScheme='dark';}else{d.style.backgroundColor='#f7f9fb';d.style.colorScheme='light';}}catch(e){}})();`,
+            __html: `(function(){try{var m=window.localStorage.getItem('orgstructure-color-mode');var d=document.documentElement;if(m==='dark'){d.classList.add('dark');d.style.backgroundColor='#020617';d.style.colorScheme='dark';}else{d.classList.remove('dark');d.style.backgroundColor='#f8fafc';d.style.colorScheme='light';}}catch(e){}})();`,
           }}
         />
       </head>

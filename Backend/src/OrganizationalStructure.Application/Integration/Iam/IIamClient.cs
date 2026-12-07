@@ -271,13 +271,29 @@ public interface IIamClient
 public sealed record IamOperationResult<T>(bool IsSuccess, T? Value, string? Error, int StatusCode = 200);
 
 /// <summary>وضعیت احراز هویت دو مرحله‌ای کاربر در IAM.</summary>
-public sealed record IamMfaStatusDto(bool IsMfaEnabled, IReadOnlyList<IamMfaMethodDto> Methods);
+public sealed record IamMfaStatusDto(
+    bool IsMfaEnabled,
+    IReadOnlyList<IamMfaMethodDto> Methods,
+    int RemainingBackupCodes = 0);
 
 /// <summary>مشخصات یک روش فعال MFA.</summary>
-public sealed record IamMfaMethodDto(Guid Id, string MethodType, bool IsVerified, DateTime CreatedAt);
+public sealed record IamMfaMethodDto(
+    Guid Id,
+    string MethodType,
+    bool IsEnabled,
+    DateTimeOffset? LastVerifiedAt = null,
+    bool IsVerified = false,
+    DateTime? CreatedAt = null);
 
-/// <summary>پاسخ فعال‌سازی Google Authenticator (TOTP) در IAM.</summary>
-public sealed record IamEnableMfaResponseDto(Guid MfaMethodId, string SecretKey, string QrCodeUri);
+/// <summary>پاسخ فعال‌سازی Google Authenticator (TOTP) در IAM شامل کد QR و کلید دستی.</summary>
+public sealed record IamEnableMfaResponseDto(
+    string? MethodType,
+    bool IsEnabled,
+    string? Secret,
+    string? QrCodeUri,
+    string? QrCodeImage,
+    Guid? MfaMethodId = null,
+    string? SecretKey = null);
 
 /// <summary>
 /// گره درخت سازمان IAM (زیرمجموعه موردنیاز Scope).
