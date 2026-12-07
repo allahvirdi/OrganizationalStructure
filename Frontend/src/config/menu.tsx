@@ -7,6 +7,7 @@ import PeopleIcon from "@mui/icons-material/People";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
+import ManageSearchIcon from "@mui/icons-material/ManageSearch";
 
 /**
  * قلم منوی اصلی (مرتبط با روت‌ها + Permission لازم).
@@ -19,6 +20,7 @@ export interface MenuItem {
   icon: SvgIconComponent;
   permission?: string;
   anyOfPermissions?: readonly string[];
+  adminOnly?: boolean;
 }
 
 export const mainMenu: MenuItem[] = [
@@ -68,7 +70,16 @@ export const mainMenu: MenuItem[] = [
       "OrganizationStructure.Employee.Import",
     ],
   },
+  {
+    id: "logs",
+    label: "لاگ‌های سیستم",
+    path: "/logs",
+    icon: ManageSearchIcon,
+    adminOnly: true,
+  },
 ];
+
+const ADMIN_ROLES = new Set(["Admin", "SystemAdmin", "مدیر سامانه", "مدیر سیستم"]);
 
 /**
  * پالایش منو بر اساس دسترسی‌های کاربر.
@@ -80,8 +91,10 @@ export function filterMenuByPermissions(
   permissions: readonly string[] | null | undefined,
   roles: readonly string[] = [],
 ): MenuItem[] {
-  if (roles.includes("SystemAdmin")) return mainMenu;
+  const isAdmin = roles.some((r) => ADMIN_ROLES.has(r));
+  if (isAdmin) return mainMenu;
   return mainMenu.filter((item) => {
+    if (item.adminOnly) return false;
     if (item.anyOfPermissions && item.anyOfPermissions.length > 0) {
       return item.anyOfPermissions.some((permission) =>
         hasPermission({ permissions, roles }, permission),

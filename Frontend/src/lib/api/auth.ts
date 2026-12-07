@@ -37,11 +37,23 @@ export function login(input: {
   userName: string;
   password: string;
   rememberMe: boolean;
+  captchaId?: string;
+  captchaInput?: string;
 }): Promise<LoginResult> {
   return apiFetch<LoginResult>("/api/v1/auth/login", {
     method: "POST",
     body: input,
   });
+}
+
+/** نشانی تصویر کپچای ورود از پروکسی بک‌اند. */
+export function getCaptchaImageUrl(captchaId: string): string {
+  return `/api/v1/auth/captcha/${encodeURIComponent(captchaId)}`;
+}
+
+/** بررسی وضعیت و دریافت کپچای جدید از IAM. */
+export function refreshCaptcha(): Promise<{ required: boolean; captchaId?: string | null }> {
+  return apiFetch<{ required: boolean; captchaId?: string | null }>("/api/v1/auth/captcha/refresh");
 }
 
 /**
@@ -75,4 +87,53 @@ export function fetchMe(): Promise<CurrentUser | null> {
   return apiFetch<CurrentUser | null>("/api/v1/auth/me").then(
     (user) => user ?? null,
   );
+}
+
+/** تغییر رمز عبور در IAM. */
+export function changePassword(input: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ changed: boolean; message: string }> {
+  return apiFetch<{ changed: boolean; message: string }>("/api/v1/auth/change-password", {
+    method: "POST",
+    body: input,
+  });
+}
+
+/** وضعیت ورود دو مرحله‌ای (MFA). */
+export interface MfaStatusDto {
+  isMfaEnabled: boolean;
+  methods: Array<{
+    id: string;
+    methodType: string;
+    isVerified: boolean;
+    createdAt: string;
+  }>;
+}
+
+/** پاسخ فعال‌سازی Google Authenticator. */
+export interface EnableMfaResponse {
+  mfaMethodId: string;
+  secretKey: string;
+  qrCodeUri: string;
+}
+
+/** دریافت وضعیت 2FA از IAM. */
+export function getMfaStatus(): Promise<MfaStatusDto> {
+  return apiFetch<MfaStatusDto>("/api/v1/auth/mfa/status");
+}
+
+/** فعال‌سازی Google Authenticator در IAM. */
+export function enableMfa(): Promise<EnableMfaResponse> {
+  return apiFetch<EnableMfaResponse>("/api/v1/auth/mfa/enable", {
+    method: "POST",
+  });
+}
+
+/** غیرفعال‌سازی 2FA در IAM. */
+export function disableMfa(mfaMethodId: string): Promise<{ disabled: boolean }> {
+  return apiFetch<{ disabled: boolean }>("/api/v1/auth/mfa/disable", {
+    method: "POST",
+    body: { mfaMethodId },
+  });
 }

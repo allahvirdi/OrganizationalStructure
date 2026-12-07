@@ -136,8 +136,8 @@ public static class AuthorizationPoliciesExtensions
                         .RequireAuthenticatedUser()
                         .RequireAssertion(context =>
                             context.User.IsInRole("SystemAdmin") ||
-                            (context.User.IsInRole("OrganizationStructureAdmin") &&
-                                (policy == AuthorizationPolicies.Post.Create || policy == AuthorizationPolicies.Post.View)) ||
+                            context.User.IsInRole("Manager") ||
+                            context.User.IsInRole("OrganizationStructureAdmin") ||
                             context.User.HasClaim(AuthorizationPolicies.PermissionClaimType, policy)));
             }
 

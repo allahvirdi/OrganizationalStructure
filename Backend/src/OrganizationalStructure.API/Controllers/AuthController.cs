@@ -1,7 +1,9 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using OrganizationalStructure.API.Security;
+using OrganizationalStructure.Application.Abstractions.Logging;
 using OrganizationalStructure.Application.Integration.Iam;
 using OrganizationalStructure.Domain.Abstractions;
 using OrganizationalStructure.Infrastructure.Security;
@@ -20,6 +22,7 @@ public sealed class AuthController : ApiControllerBase
     private readonly IamOptions _options;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<VerifyMfaRequest> _mfaValidator;
+    private readonly IApplicationLogService? _logService;
 
     /// <summary>
     /// مقداردهی اولیه.
@@ -30,7 +33,8 @@ public sealed class AuthController : ApiControllerBase
         IClock clock,
         Microsoft.Extensions.Options.IOptions<IamOptions> options,
         IValidator<LoginRequest> loginValidator,
-        IValidator<VerifyMfaRequest> mfaValidator)
+        IValidator<VerifyMfaRequest> mfaValidator,
+        IApplicationLogService? logService = null)
     {
         _iam = iam;
         _sessions = sessions;
@@ -38,6 +42,7 @@ public sealed class AuthController : ApiControllerBase
         _options = options.Value;
         _loginValidator = loginValidator;
         _mfaValidator = mfaValidator;
+        _logService = logService;
     }
 
     /// <summary>
@@ -45,6 +50,7 @@ public sealed class AuthController : ApiControllerBase
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(typeof(LoginResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -68,18 +74,36 @@ public sealed class AuthController : ApiControllerBase
             {
                 UserName = request.UserName,
                 Password = request.Password,
-                RememberMe = request.RememberMe
+                RememberMe = request.RememberMe,
+                CaptchaId = request.CaptchaId,
+                CaptchaInput = request.CaptchaInput
             },
             cancellationToken);
 
         if (!login.IsSuccess)
         {
-            return Unauthorized(new ProblemDetails
+            var problem = new ProblemDetails
             {
                 Title = "Auth.LoginFailed",
                 Detail = login.Error ?? "ورود ناموفق بود.",
                 Status = StatusCodes.Status401Unauthorized
-            });
+            };
+            if (login.RequireCaptcha || !string.IsNullOrWhiteSpace(login.CaptchaId))
+            {
+                problem.Extensions["requireCaptcha"] = true;
+                if (!string.IsNullOrWhiteSpace(login.CaptchaId))
+                {
+                    problem.Extensions["captchaId"] = login.CaptchaId;
+                }
+            }
+            await WriteSecurityLogAsync(
+                login.RequireCaptcha ? "LoginFailedCaptcha" : "LoginFailed",
+                "Warning",
+                $"تلاش ناموفق برای ورود ({request.UserName})",
+                "/api/v1/auth/login",
+                StatusCodes.Status401Unauthorized,
+                cancellationToken);
+            return Unauthorized(problem);
         }
 
         if (login.RequiresMfa)
@@ -100,6 +124,7 @@ public sealed class AuthController : ApiControllerBase
     /// </summary>
     [HttpPost("verify-mfa")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(typeof(LoginResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -289,7 +314,219 @@ public sealed class AuthController : ApiControllerBase
         return Application.Authorization.OrganizationScope
             .ComputeVisibleOrganizations(tree, orgId);
     }
+
+    /// <summary>
+    /// پروکسی دریافت تصویر کپچای ورود از سامانه IAM.
+    /// </summary>
+    [HttpGet("captcha/{captchaId}")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCaptchaImage(string captchaId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(captchaId) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(captchaId, "^[a-zA-Z0-9\\-_]{1,64}$"))
+        {
+            return BadRequest(new { message = "شناسه کپچا نامعتبر است." });
+        }
+
+        var bytes = await _iam.GetCaptchaImageAsync(captchaId, cancellationToken);
+        return bytes is null ? NotFound() : File(bytes, "image/png");
+    }
+
+    /// <summary>
+    /// دریافت یا نوسازی وضعیت کپچای ورود از IAM.
+    /// </summary>
+    [HttpGet("captcha/refresh")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> RefreshCaptcha(CancellationToken cancellationToken)
+    {
+        var (required, captchaId) = await _iam.RefreshCaptchaAsync(cancellationToken);
+        return Ok(new { required, captchaId });
+    }
+
+    /// <summary>
+    /// تغییر رمز عبور کاربر جاری با ارث‌بری مستقیم از سیاست‌های رمز عبور IAM.
+    /// </summary>
+    [HttpPost("change-password")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Validation.Failed",
+                Detail = "رمز عبور فعلی و رمز عبور جدید الزامی است.",
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
+
+        var token = await GetIamAccessTokenAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return Unauthorized(new ProblemDetails { Title = "Auth.Unauthorized", Detail = "نشست فعال یافت نشد.", Status = 401 });
+        }
+
+        var res = await _iam.ChangePasswordAsync(token, request.CurrentPassword, request.NewPassword, cancellationToken);
+        await WriteSecurityLogAsync(
+            res.IsSuccess ? "PasswordChanged" : "PasswordChangeFailed",
+            res.IsSuccess ? "Information" : "Warning",
+            res.IsSuccess ? "تغییر موفق رمز عبور در IAM" : "تلاش ناموفق برای تغییر رمز عبور",
+            "/api/v1/auth/change-password",
+            res.StatusCode,
+            cancellationToken);
+
+        return res.IsSuccess
+            ? Ok(new { changed = true, message = "رمز عبور با موفقیت تغییر یافت." })
+            : StatusCode(res.StatusCode, new ProblemDetails { Title = "Iam.Error", Detail = res.Error, Status = res.StatusCode });
+    }
+
+    /// <summary>
+    /// دریافت وضعیت احراز هویت دو مرحله‌ای (Google Authenticator) کاربر از IAM.
+    /// </summary>
+    [HttpGet("mfa/status")]
+    [Authorize]
+    [ProducesResponseType(typeof(IamMfaStatusDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMfaStatus(CancellationToken cancellationToken)
+    {
+        var token = await GetIamAccessTokenAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return Unauthorized(new ProblemDetails { Title = "Auth.Unauthorized", Detail = "نشست فعال یافت نشد.", Status = 401 });
+        }
+
+        var res = await _iam.GetMfaStatusAsync(token, cancellationToken);
+        return res.IsSuccess
+            ? Ok(res.Value)
+            : StatusCode(res.StatusCode, new ProblemDetails { Title = "Iam.Error", Detail = res.Error, Status = res.StatusCode });
+    }
+
+    /// <summary>
+    /// فعال‌سازی ورود دو مرحله‌ای با Google Authenticator (TOTP) در IAM و دریافت QR Code.
+    /// </summary>
+    [HttpPost("mfa/enable")]
+    [Authorize]
+    [ProducesResponseType(typeof(IamEnableMfaResponseDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> EnableTotpMfa(CancellationToken cancellationToken)
+    {
+        var token = await GetIamAccessTokenAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return Unauthorized(new ProblemDetails { Title = "Auth.Unauthorized", Detail = "نشست فعال یافت نشد.", Status = 401 });
+        }
+
+        var res = await _iam.EnableTotpMfaAsync(token, cancellationToken);
+        if (res.IsSuccess)
+        {
+            await WriteSecurityLogAsync("MfaEnabled", "Information", "فعال‌سازی ورود دو مرحله‌ای (Google Authenticator)", "/api/v1/auth/mfa/enable", 200, cancellationToken);
+        }
+
+        return res.IsSuccess
+            ? Ok(res.Value)
+            : StatusCode(res.StatusCode, new ProblemDetails { Title = "Iam.Error", Detail = res.Error, Status = res.StatusCode });
+    }
+
+    /// <summary>
+    /// غیرفعال‌سازی ورود دو مرحله‌ای (Google Authenticator) در IAM.
+    /// </summary>
+    [HttpPost("mfa/disable")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> DisableMfa([FromBody] DisableMfaRequest request, CancellationToken cancellationToken)
+    {
+        if (request.MfaMethodId == Guid.Empty)
+        {
+            return BadRequest(new ProblemDetails { Title = "Validation.Failed", Detail = "شناسه روش احراز هویت دو مرحله‌ای الزامی است.", Status = 400 });
+        }
+
+        var token = await GetIamAccessTokenAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return Unauthorized(new ProblemDetails { Title = "Auth.Unauthorized", Detail = "نشست فعال یافت نشد.", Status = 401 });
+        }
+
+        var res = await _iam.DisableMfaAsync(token, request.MfaMethodId, cancellationToken);
+        if (res.IsSuccess)
+        {
+            await WriteSecurityLogAsync("MfaDisabled", "Warning", "غیرفعال‌سازی ورود دو مرحله‌ای (Google Authenticator)", "/api/v1/auth/mfa/disable", 200, cancellationToken);
+        }
+
+        return res.IsSuccess
+            ? Ok(new { disabled = true })
+            : StatusCode(res.StatusCode, new ProblemDetails { Title = "Iam.Error", Detail = res.Error, Status = res.StatusCode });
+    }
+
+    private async Task<string?> GetIamAccessTokenAsync(CancellationToken cancellationToken)
+    {
+        if (Request.Cookies.TryGetValue(BffSessionAuthenticationHandler.SessionCookieName, out var sessionId) &&
+            !string.IsNullOrWhiteSpace(sessionId))
+        {
+            var session = await _sessions.GetAsync(sessionId, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(session?.AccessToken))
+            {
+                return session.AccessToken;
+            }
+        }
+
+        var authHeader = Request.Headers.Authorization.ToString();
+        if (authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return authHeader["Bearer ".Length..].Trim();
+        }
+
+        return null;
+    }
+
+    private async Task WriteSecurityLogAsync(
+        string eventType,
+        string severity,
+        string actionTitle,
+        string path,
+        int statusCode,
+        CancellationToken cancellationToken)
+    {
+        if (_logService is null)
+        {
+            return;
+        }
+
+        var ip = HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
+                 ?? HttpContext.Connection.RemoteIpAddress?.ToString()
+                 ?? "unknown";
+
+        Guid.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var uid);
+        await _logService.WriteAsync(new AppLogEntry
+        {
+            Category = LogCategory.Security,
+            EventType = eventType,
+            Severity = severity,
+            ActionTitle = actionTitle,
+            TargetEntity = "Auth",
+            UserId = uid == Guid.Empty ? null : uid,
+            UserName = User.Identity?.Name,
+            DisplayName = User.FindFirst("display_name")?.Value ?? User.Identity?.Name,
+            IpAddress = ip,
+            HttpMethod = "POST",
+            Path = path,
+            StatusCode = statusCode
+        }, cancellationToken);
+    }
 }
+
+/// <summary>مدل درخواست تغییر رمز عبور.</summary>
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+/// <summary>مدل درخواست غیرفعال‌سازی MFA.</summary>
+public sealed record DisableMfaRequest(Guid MfaMethodId);
 
 /// <summary>
 /// بدنه درخواست ورود.
@@ -297,7 +534,12 @@ public sealed class AuthController : ApiControllerBase
 /// <param name="UserName">نام کاربری</param>
 /// <param name="Password">رمز عبور</param>
 /// <param name="RememberMe">نشست ماندگار</param>
-public sealed record LoginRequest(string UserName, string Password, bool RememberMe);
+public sealed record LoginRequest(
+    string UserName,
+    string Password,
+    bool RememberMe,
+    string? CaptchaId = null,
+    string? CaptchaInput = null);
 
 /// <summary>
 /// بدنه درخواست تأیید دومرحله‌ای.

@@ -1,0 +1,52 @@
+services:
+  orgstructure-backend:
+    image: orgstructure-backend:offline
+    container_name: orgstructure-backend
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:5197
+      - ASPNETCORE_HTTP_PORTS=5197
+      - ConnectionStrings__OrganizationalStructureDb=${DB_CONNECTION_STRING}
+      - PiiEncryption__Key=${PII_ENCRYPTION_KEY}
+      - Iam__BaseAddress=${IAM_BASE_URL}
+      - Iam__ClientId=${IAM_CLIENT_ID}
+      - Iam__ClientSecret=${IAM_CLIENT_SECRET}
+      - Iam__TimeoutSeconds=10
+      - Elasticsearch__Url=${ELASTICSEARCH_URL}
+    extra_hosts:
+      - "iamsso.api.hrst:192.168.10.41"
+    restart: unless-stopped
+    networks:
+      - sakhtar-net
+
+  orgstructure-frontend:
+    image: orgstructure-frontend:offline
+    container_name: orgstructure-frontend
+    depends_on:
+      - orgstructure-backend
+    environment:
+      - NODE_ENV=production
+      - PORT=6300
+      - HOSTNAME=0.0.0.0
+      - API_BASE_URL=http://orgstructure-backend:5197
+    restart: unless-stopped
+    networks:
+      - sakhtar-net
+
+  nginx:
+    image: nginx:alpine
+    container_name: orgstructure-proxy
+    depends_on:
+      - orgstructure-frontend
+      - orgstructure-backend
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+    networks:
+      - sakhtar-net
+
+networks:
+  sakhtar-net:
+    driver: bridge

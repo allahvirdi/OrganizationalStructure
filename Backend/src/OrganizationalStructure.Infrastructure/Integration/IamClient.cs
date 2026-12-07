@@ -58,11 +58,11 @@ public sealed class IamClient : IIamClient
         var payload = new
         {
             request.UserName,
-            Email = (string?)null,
+            Email = request.UserName.Contains('@') ? request.UserName : null,
             request.Password,
             request.RememberMe,
-            CaptchaId = (string?)null,
-            CaptchaInput = (string?)null,
+            request.CaptchaId,
+            request.CaptchaInput,
             ClientId = string.IsNullOrWhiteSpace(_options.ClientId) ? null : _options.ClientId
         };
 
@@ -74,7 +74,9 @@ public sealed class IamClient : IIamClient
             return new IamLoginResult
             {
                 IsSuccess = false,
-                Error = envelope?.Error ?? "خطا در ارتباط با سامانه هویت."
+                Error = envelope?.Error ?? "خطا در ارتباط با سامانه هویت.",
+                RequireCaptcha = envelope?.Value?.RequireCaptcha ?? false,
+                CaptchaId = envelope?.Value?.CaptchaId
             };
         }
 
@@ -451,6 +453,12 @@ public sealed class IamClient : IIamClient
         /// توکن چالش دومرحله‌ای.
         /// </summary>
         public string? MfaChallengeToken { get; set; }
+
+        /// <summary>الزام کپچا.</summary>
+        public bool RequireCaptcha { get; set; }
+
+        /// <summary>شناسه کپچا.</summary>
+        public string? CaptchaId { get; set; }
     }
 
     /// <summary>
@@ -493,5 +501,142 @@ public sealed class IamClient : IIamClient
         /// توکن بازآوری.
         /// </summary>
         public string? RefreshToken { get; set; }
+    }
+
+    /// <inheritdoc />
+    public Task<IamOperationResult<bool>> ChangePasswordAsync(
+        string accessToken,
+        string currentPassword,
+        string newPassword,
+        CancellationToken cancellationToken = default)
+    {
+        var path = $"api/me/password/change?currentPassword={Uri.EscapeDataString(currentPassword)}&newPassword={Uri.EscapeDataString(newPassword)}";
+        return SendIamMeAsync<bool>(HttpMethod.Post, path, accessToken, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<IamOperationResult<IamMfaStatusDto>> GetMfaStatusAsync(
+        string accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendIamMeAsync<IamMfaStatusDto>(HttpMethod.Get, "api/me/mfa/status", accessToken, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IamOperationResult<IamEnableMfaResponseDto>> EnableTotpMfaAsync(
+        string accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendIamMeAsync<IamEnableMfaResponseDto>(HttpMethod.Post, "api/me/mfa/enable?methodType=Totp", accessToken, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IamOperationResult<bool>> DisableMfaAsync(
+        string accessToken,
+        Guid mfaMethodId,
+        CancellationToken cancellationToken = default) =>
+        SendIamMeAsync<bool>(HttpMethod.Post, $"api/me/mfa/disable?mfaMethodId={mfaMethodId}", accessToken, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<byte[]?> GetCaptchaImageAsync(
+        string captchaId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_options.BaseAddress))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var resp = await _http.GetAsync($"api/auth/captcha/{Uri.EscapeDataString(captchaId)}", cancellationToken);
+            if (!resp.IsSuccessStatusCode)
+            {
+                return null;
+            }
+            return await resp.Content.ReadAsByteArrayAsync(cancellationToken);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(bool Required, string? CaptchaId)> RefreshCaptchaAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_options.BaseAddress))
+        {
+            return (false, null);
+        }
+
+        try
+        {
+            using var resp = await _http.GetAsync("api/auth/refresh-captcha", cancellationToken);
+            if (!resp.IsSuccessStatusCode)
+            {
+                return (false, null);
+            }
+            var json = await resp.Content.ReadFromJsonAsync<JsonElement>(JsonOptions, cancellationToken);
+            var req = json.TryGetProperty("required", out var r) && r.ValueKind == JsonValueKind.True;
+            var cid = json.TryGetProperty("captchaId", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+            return (req, cid);
+        }
+        catch
+        {
+            return (false, null);
+        }
+    }
+
+    private async Task<IamOperationResult<T>> SendIamMeAsync<T>(
+        HttpMethod method,
+        string relativeUrl,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(_options.BaseAddress) || string.IsNullOrWhiteSpace(accessToken))
+        {
+            return new IamOperationResult<T>(false, default, "نشست یا پیکربندی IAM در دسترس نیست.", 401);
+        }
+
+        try
+        {
+            using var req = new HttpRequestMessage(method, relativeUrl);
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+            if (!string.IsNullOrWhiteSpace(_options.ClientId))
+            {
+                req.Headers.TryAddWithoutValidation("X-Client-Id", _options.ClientId);
+            }
+            if (!string.IsNullOrWhiteSpace(_options.ClientSecret))
+            {
+                req.Headers.TryAddWithoutValidation("X-Client-Secret", _options.ClientSecret);
+            }
+
+            using var resp = await _http.SendAsync(req, cancellationToken);
+            var body = await resp.Content.ReadAsStringAsync(cancellationToken);
+            if (!resp.IsSuccessStatusCode)
+            {
+                try
+                {
+                    var errEnv = JsonSerializer.Deserialize<IamEnvelope<T>>(body, JsonOptions);
+                    return new IamOperationResult<T>(false, default, errEnv?.Error ?? $"خطای سامانه هویت ({(int)resp.StatusCode})", (int)resp.StatusCode);
+                }
+                catch
+                {
+                    return new IamOperationResult<T>(false, default, $"خطای سامانه هویت ({(int)resp.StatusCode})", (int)resp.StatusCode);
+                }
+            }
+
+            var env = JsonSerializer.Deserialize<IamEnvelope<T>>(body, JsonOptions);
+            if (env is not null && !env.IsSuccess)
+            {
+                return new IamOperationResult<T>(false, default, env.Error ?? "عملیات در IAM ناموفق بود.", 400);
+            }
+
+            return env is not null
+                ? new IamOperationResult<T>(true, env.Value, null, 200)
+                : new IamOperationResult<T>(true, JsonSerializer.Deserialize<T>(body, JsonOptions), null, 200);
+        }
+        catch
+        {
+            return new IamOperationResult<T>(false, default, "ارتباط با سامانه مدیریت هویت (IAM) برقرار نشد.", 502);
+        }
     }
 }

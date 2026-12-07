@@ -73,6 +73,12 @@ public static class DependencyInjection
         services.AddScoped<Application.Common.Interfaces.IAppDbContext>(
             sp => sp.GetRequiredService<OrganizationalStructureDbContext>());
 
+        services.AddHttpClient("Elasticsearch", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddSingleton<Application.Abstractions.Logging.IApplicationLogService, Logging.ElasticsearchLogService>();
+
         services.AddHealthChecks()
             .AddDbContextCheck<OrganizationalStructureDbContext>(
                 name: "organizational-structure-db",

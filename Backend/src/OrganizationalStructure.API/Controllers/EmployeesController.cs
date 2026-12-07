@@ -14,6 +14,7 @@ using OrganizationalStructure.Application.Employees.SearchEmployees;
 using OrganizationalStructure.Application.Employees.SetEmployeeStatus;
 using OrganizationalStructure.Application.Employees.UpdateEmployee;
 using OrganizationalStructure.Application.Employees.UpdateSupplementary;
+using OrganizationalStructure.Application.Employees.GetDeputyByNationalCode;
 
 namespace OrganizationalStructure.API.Controllers;
 
@@ -235,6 +236,21 @@ public sealed class EmployeesController : ApiControllerBase
         var result = await _sender.Send(
             new SearchEmployeesQuery(searchTerm, personnelCode, nationalCode, isActive, organizationId, page, pageSize),
             cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// استعلام مشخصات و سمت معاونت متولی بر اساس کد ملی پرسنل (یکپارچه‌سازی با سامانه برنامه عملیاتی).
+    /// </summary>
+    [HttpGet("deputy-by-national-code")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(DeputyInfoByNationalCodeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DeputyInfoByNationalCodeDto>> GetDeputyByNationalCode(
+        [FromQuery] string nationalCode,
+        CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new GetDeputyByNationalCodeQuery(nationalCode), cancellationToken);
         return HandleResult(result);
     }
 }

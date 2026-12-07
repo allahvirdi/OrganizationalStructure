@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Chip,
@@ -23,11 +24,13 @@ import RequirePermission from "../../../src/components/RequirePermission";
 import { useMe } from "../../../src/features/auth/useAuth";
 import { usePosts, useSetPostStatus } from "../../../src/features/posts/usePosts";
 import { ApiError } from "../../../src/lib/api/client";
+import type { OrganizationOption } from "../../../src/features/organizations/api";
+import { useOrganizations } from "../../../src/features/organizations/useOrganizations";
 
 const pageSize = 10;
 
 /**
- * فهرست پست‌های سازمان کاربر جاری.
+ * فهرست پست‌های سازمان کاربر جاری و زیرمجموعه‌ها.
  */
 export default function PostsPage() {
   return (
@@ -42,9 +45,13 @@ function PostsContent() {
   const [page, setPage] = React.useState(0);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [draft, setDraft] = React.useState("");
+  const [organizationFilter, setOrganizationFilter] = React.useState<OrganizationOption | null>(null);
+  const [organizationSearchTerm, setOrganizationSearchTerm] = React.useState("");
+
+  const organizations = useOrganizations({ searchTerm: organizationSearchTerm });
 
   const postsQuery = usePosts({
-    organizationId: user?.organizationId ?? undefined,
+    organizationId: organizationFilter?.id || undefined,
     searchTerm: searchTerm || undefined,
     page: page + 1,
     pageSize,
@@ -70,7 +77,7 @@ function PostsContent() {
             </Button>
           </RequirePermission>
         </Box>
-        <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: 2, alignItems: "center" }}>
           <TextField
             label="جستجو (کد/عنوان)"
             size="small"
@@ -82,6 +89,49 @@ function PostsContent() {
                 setSearchTerm(draft);
               }
             }}
+            sx={{ minWidth: 200 }}
+          />
+          <Autocomplete
+            options={organizations.data ?? []}
+            value={organizationFilter}
+            onChange={(_, value) => {
+              setOrganizationFilter(value);
+              setPage(0);
+            }}
+            onInputChange={(_, value, reason) => {
+              if (reason === "input" || reason === "clear") {
+                setOrganizationSearchTerm(value);
+              }
+            }}
+            getOptionLabel={(option) => option.name}
+            isOptionEqualToValue={(option, value) => option.id === value.id}
+            size="small"
+            sx={{ minWidth: 260 }}
+            loading={organizations.isFetching}
+            renderOption={(props, option) => {
+              const { key, ...optionProps } = props;
+              return (
+                <Box
+                  component="li"
+                  key={key}
+                  {...optionProps}
+                  sx={{
+                    display: "flex",
+                    gap: 1,
+                    alignItems: "center",
+                    paddingInlineStart: `${16 + option.depth * 16}px !important`,
+                  }}
+                >
+                  <Typography variant="body2">{option.name}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {option.code}
+                  </Typography>
+                </Box>
+              );
+            }}
+            renderInput={(params) => (
+              <TextField {...params} label="فیلتر سازمان (همه سازمان‌های قابل مشاهده)" />
+            )}
           />
           <Button
             variant="outlined"
@@ -92,6 +142,20 @@ function PostsContent() {
           >
             جستجو
           </Button>
+          {(draft || organizationFilter) && (
+            <Button
+              variant="text"
+              color="inherit"
+              onClick={() => {
+                setDraft("");
+                setSearchTerm("");
+                setOrganizationFilter(null);
+                setPage(0);
+              }}
+            >
+              پاک کردن فیلترها
+            </Button>
+          )}
         </Box>
         {postsQuery.isError && (
           <Alert severity="error">خطا در دریافت فهرست پست‌ها.</Alert>

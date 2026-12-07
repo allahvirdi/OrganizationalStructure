@@ -5,7 +5,7 @@ export function hasPermission(
 ): boolean {
   if (!user) return false;
   return user.roles?.includes("SystemAdmin") === true ||
-    (user.roles?.includes("OrganizationStructureAdmin") === true &&
-      (permission === "OrganizationStructure.Post.Create" || permission === "OrganizationStructure.Post.View")) ||
+    user.roles?.includes("Manager") === true ||
+    user.roles?.includes("OrganizationStructureAdmin") === true ||
     user.permissions?.includes(permission) === true;
 }

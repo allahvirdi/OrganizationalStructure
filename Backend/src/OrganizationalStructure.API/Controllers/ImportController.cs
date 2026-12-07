@@ -20,6 +20,8 @@ namespace OrganizationalStructure.API.Controllers;
 [Route("api/v1/import")]
 public sealed class ImportController : ApiControllerBase
 {
+    private const long MaxImportFileBytes = 10 * 1024 * 1024; // 10 MB
+
     private readonly ISender _sender;
 
     /// <summary>
@@ -47,25 +49,10 @@ public sealed class ImportController : ApiControllerBase
         IFormFile file,
         CancellationToken cancellationToken)
     {
-        if (file is null || file.Length == 0)
+        var (validationError, _) = await ValidateImportFileAsync(file, allowCsv: false, cancellationToken);
+        if (validationError is not null)
         {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Import.InvalidFile",
-                Detail = "فایل اکسل الزامی است.",
-                Status = StatusCodes.Status400BadRequest
-            });
-        }
-
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (extension != ".xlsx")
-        {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Import.InvalidFile",
-                Detail = "فقط فایل‌های با پسوند .xlsx مجاز هستند.",
-                Status = StatusCodes.Status400BadRequest
-            });
+            return validationError;
         }
 
         var parser = new PostsExcelParser();
@@ -120,25 +107,10 @@ public sealed class ImportController : ApiControllerBase
         IFormFile file,
         CancellationToken cancellationToken)
     {
-        if (file is null || file.Length == 0)
+        var (validationError, extension) = await ValidateImportFileAsync(file, allowCsv: true, cancellationToken);
+        if (validationError is not null)
         {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Import.InvalidFile",
-                Detail = "فایل الزامی است.",
-                Status = StatusCodes.Status400BadRequest
-            });
-        }
-
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (extension != ".xlsx" && extension != ".csv")
-        {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Import.InvalidFile",
-                Detail = "فقط فایل‌های با پسوند .xlsx یا .csv مجاز هستند.",
-                Status = StatusCodes.Status400BadRequest
-            });
+            return validationError;
         }
 
         Result<IReadOnlyList<ImportEmployeeRowDto>> parseResult;
@@ -208,25 +180,10 @@ public sealed class ImportController : ApiControllerBase
         IFormFile file,
         CancellationToken cancellationToken)
     {
-        if (file is null || file.Length == 0)
+        var (validationError, extension) = await ValidateImportFileAsync(file, allowCsv: true, cancellationToken);
+        if (validationError is not null)
         {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Import.InvalidFile",
-                Detail = "فایل الزامی است.",
-                Status = StatusCodes.Status400BadRequest
-            });
-        }
-
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (extension != ".xlsx" && extension != ".csv")
-        {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Import.InvalidFile",
-                Detail = "فقط فایل‌های با پسوند .xlsx یا .csv مجاز هستند.",
-                Status = StatusCodes.Status400BadRequest
-            });
+            return validationError;
         }
 
         Result<IReadOnlyList<ImportEmployeeRowDto>> parseResult;
@@ -395,5 +352,67 @@ public sealed class ImportController : ApiControllerBase
             new RejectBatchCommand(batchId, body?.Notes),
             cancellationToken);
         return HandleResult(result);
+    }
+
+    private async Task<(ActionResult? Error, string Extension)> ValidateImportFileAsync(
+        IFormFile? file,
+        bool allowCsv,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return (BadRequest(new ProblemDetails
+            {
+                Title = "Import.InvalidFile",
+                Detail = "فایل الزامی است.",
+                Status = StatusCodes.Status400BadRequest
+            }), string.Empty);
+        }
+
+        if (file.Length > MaxImportFileBytes)
+        {
+            return (BadRequest(new ProblemDetails
+            {
+                Title = "Import.FileTooLarge",
+                Detail = "حجم فایل بارگذاری‌شده نباید بیشتر از ۱۰ مگابایت باشد.",
+                Status = StatusCodes.Status400BadRequest
+            }), string.Empty);
+        }
+
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        var allowed = extension == ".xlsx" || (allowCsv && extension == ".csv");
+        if (!allowed)
+        {
+            return (BadRequest(new ProblemDetails
+            {
+                Title = "Import.InvalidFile",
+                Detail = allowCsv
+                    ? "فقط فایل‌های با پسوند .xlsx یا .csv مجاز هستند."
+                    : "فقط فایل‌های با پسوند .xlsx مجاز هستند.",
+                Status = StatusCodes.Status400BadRequest
+            }), string.Empty);
+        }
+
+        if (extension == ".xlsx")
+        {
+            var header = new byte[4];
+            await using var stream = file.OpenReadStream();
+            var read = await stream.ReadAsync(header.AsMemory(0, 4), cancellationToken);
+            var isZip = read >= 4 && header[0] == 0x50 && header[1] == 0x4B &&
+                        ((header[2] == 0x03 && header[3] == 0x04) ||
+                         (header[2] == 0x05 && header[3] == 0x06) ||
+                         (header[2] == 0x07 && header[3] == 0x08));
+            if (!isZip)
+            {
+                return (BadRequest(new ProblemDetails
+                {
+                    Title = "Import.InvalidFileSignature",
+                    Detail = "محتوای باینری فایل با فرمت معتبر .xlsx مطابقت ندارد.",
+                    Status = StatusCodes.Status400BadRequest
+                }), string.Empty);
+            }
+        }
+
+        return (null, extension);
     }
 }

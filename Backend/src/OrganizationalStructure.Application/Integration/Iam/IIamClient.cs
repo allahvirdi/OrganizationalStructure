@@ -19,6 +19,12 @@ public sealed record IamLoginRequest
     /// نشست ماندگار.
     /// </summary>
     public bool RememberMe { get; init; }
+
+    /// <summary>شناسه کپچا (در صورت الزام).</summary>
+    public string? CaptchaId { get; init; }
+
+    /// <summary>متن کپچای واردشده توسط کاربر.</summary>
+    public string? CaptchaInput { get; init; }
 }
 
 /// <summary>
@@ -55,6 +61,12 @@ public sealed record IamLoginResult
     /// توکن کوتاه‌عمر مرحله دومرحله‌ای.
     /// </summary>
     public string? MfaChallengeToken { get; init; }
+
+    /// <summary>الزام به تکمیل کپچا در تلاش بعدی.</summary>
+    public bool RequireCaptcha { get; init; }
+
+    /// <summary>شناسه کپچای صادرشده توسط IAM.</summary>
+    public string? CaptchaId { get; init; }
 }
 
 /// <summary>
@@ -76,6 +88,12 @@ public sealed record IamMfaRequest
     /// نشست ماندگار.
     /// </summary>
     public bool RememberMe { get; init; }
+
+    /// <summary>شناسه کپچا (در صورت الزام).</summary>
+    public string? CaptchaId { get; init; }
+
+    /// <summary>متن کپچای واردشده توسط کاربر.</summary>
+    public string? CaptchaInput { get; init; }
 }
 
 /// <summary>
@@ -209,7 +227,57 @@ public interface IIamClient
     Task<IReadOnlyList<IamOrganizationNode>> GetOrganizationTreeAsync(
         string accessToken,
         CancellationToken cancellationToken = default);
+
+    /// <summary>تغییر رمز عبور کاربر جاری در IAM.</summary>
+    Task<IamOperationResult<bool>> ChangePasswordAsync(
+        string accessToken,
+        string currentPassword,
+        string newPassword,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new IamOperationResult<bool>(false, false, "پشتیبانی نشده است.", 501));
+
+    /// <summary>دریافت وضعیت احراز هویت دو مرحله‌ای کاربر در IAM.</summary>
+    Task<IamOperationResult<IamMfaStatusDto>> GetMfaStatusAsync(
+        string accessToken,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new IamOperationResult<IamMfaStatusDto>(false, null, "پشتیبانی نشده است.", 501));
+
+    /// <summary>فعال‌سازی احراز هویت دو مرحله‌ای TOTP در IAM و دریافت QR Code.</summary>
+    Task<IamOperationResult<IamEnableMfaResponseDto>> EnableTotpMfaAsync(
+        string accessToken,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new IamOperationResult<IamEnableMfaResponseDto>(false, null, "پشتیبانی نشده است.", 501));
+
+    /// <summary>غیرفعال‌سازی احراز هویت دو مرحله‌ای در IAM.</summary>
+    Task<IamOperationResult<bool>> DisableMfaAsync(
+        string accessToken,
+        Guid mfaMethodId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new IamOperationResult<bool>(false, false, "پشتیبانی نشده است.", 501));
+
+    /// <summary>دریافت تصویر PNG کپچا از IAM.</summary>
+    Task<byte[]?> GetCaptchaImageAsync(
+        string captchaId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<byte[]?>(null);
+
+    /// <summary>بررسی وضعیت الزام کپچا و دریافت شناسه جدید از IAM.</summary>
+    Task<(bool Required, string? CaptchaId)> RefreshCaptchaAsync(
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<(bool, string?)>((false, null));
 }
+
+/// <summary>نتیجه استاندارد فراخوانی‌های پروفایل کاربری IAM.</summary>
+public sealed record IamOperationResult<T>(bool IsSuccess, T? Value, string? Error, int StatusCode = 200);
+
+/// <summary>وضعیت احراز هویت دو مرحله‌ای کاربر در IAM.</summary>
+public sealed record IamMfaStatusDto(bool IsMfaEnabled, IReadOnlyList<IamMfaMethodDto> Methods);
+
+/// <summary>مشخصات یک روش فعال MFA.</summary>
+public sealed record IamMfaMethodDto(Guid Id, string MethodType, bool IsVerified, DateTime CreatedAt);
+
+/// <summary>پاسخ فعال‌سازی Google Authenticator (TOTP) در IAM.</summary>
+public sealed record IamEnableMfaResponseDto(Guid MfaMethodId, string SecretKey, string QrCodeUri);
 
 /// <summary>
 /// گره درخت سازمان IAM (زیرمجموعه موردنیاز Scope).

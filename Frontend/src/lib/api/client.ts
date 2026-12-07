@@ -4,12 +4,22 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  readonly requireCaptcha?: boolean;
+  readonly captchaId?: string;
 
-  constructor(status: number, code: string | undefined, message: string) {
+  constructor(
+    status: number,
+    code: string | undefined,
+    message: string,
+    requireCaptcha?: boolean,
+    captchaId?: string,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.requireCaptcha = requireCaptcha;
+    this.captchaId = captchaId;
   }
 }
 
@@ -49,19 +59,27 @@ export async function apiFetch<T>(
     return undefined as T;
   }
 
-  const isJson = response.headers
-    .get("content-type")
-    ?.includes("application/json");
+  const contentType = response.headers.get("content-type") ?? "";
+  const isJson =
+    contentType.includes("application/json") ||
+    contentType.includes("application/problem+json") ||
+    contentType.includes("+json");
 
   const payload = isJson ? await response.json() : null;
 
   if (!response.ok) {
-    const detail =
-      (payload as { detail?: string; title?: string } | null)?.detail ??
-      (payload as { title?: string } | null)?.title ??
-      "خطایی رخ داده است.";
-    const code = (payload as { title?: string } | null)?.title;
-    throw new ApiError(response.status, code, detail);
+    const errObj = payload as {
+      detail?: string;
+      title?: string;
+      requireCaptcha?: boolean;
+      captchaId?: string;
+      extensions?: { requireCaptcha?: boolean; captchaId?: string };
+    } | null;
+    const detail = errObj?.detail ?? errObj?.title ?? "خطایی رخ داده است.";
+    const code = errObj?.title;
+    const requireCaptcha = errObj?.requireCaptcha ?? errObj?.extensions?.requireCaptcha;
+    const captchaId = errObj?.captchaId ?? errObj?.extensions?.captchaId;
+    throw new ApiError(response.status, code, detail, requireCaptcha, captchaId);
   }
 
   return payload as T;

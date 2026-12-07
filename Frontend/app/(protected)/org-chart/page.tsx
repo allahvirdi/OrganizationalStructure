@@ -1,20 +1,25 @@
 "use client";
 
+import * as React from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import RequirePermission from "../../../src/components/RequirePermission";
 import {
   Alert,
+  Autocomplete,
   Box,
   CircularProgress,
   Container,
+  TextField,
   Typography,
 } from "@mui/material";
 import { useMe } from "../../../src/features/auth/useAuth";
 import { fetchOrgPosts, fetchSubtree } from "../../../src/features/org-chart/api";
 import OrgChartTree from "../../../src/features/org-chart/OrgChartTree";
+import type { OrganizationOption } from "../../../src/features/organizations/api";
+import { useOrganizations } from "../../../src/features/organizations/useOrganizations";
 
 /**
- * صفحه چارت سازمانی (سازمان کاربر جاری).
+ * صفحه چارت سازمانی (سازمان کاربر جاری و زیرمجموعه‌ها).
  */
 export default function OrgChartPage() {
   return (
@@ -26,7 +31,20 @@ export default function OrgChartPage() {
 
 function OrgChartContent() {
   const { data: user } = useMe();
-  const organizationId = user?.organizationId ?? null;
+  const [selectedOrg, setSelectedOrg] = React.useState<OrganizationOption | null>(null);
+  const [orgSearchTerm, setOrgSearchTerm] = React.useState("");
+
+  const organizations = useOrganizations({ searchTerm: orgSearchTerm });
+
+  // سازمان پیش‌فرض: سازمان خود کاربر جاری
+  const defaultOrg =
+    organizations.data?.find((o) => o.isCurrent) ??
+    (user?.organizationId
+      ? organizations.data?.find((o) => o.id === user.organizationId) ?? null
+      : null);
+
+  const activeOrg = selectedOrg ?? defaultOrg;
+  const organizationId = activeOrg?.id ?? user?.organizationId ?? null;
 
   const postsQuery = useQuery({
     queryKey: ["org-posts", organizationId],
@@ -53,9 +71,59 @@ function OrgChartContent() {
   return (
     <Container maxWidth="lg">
       <Box sx={{ py: 4 }}>
-        <Typography variant="h5" sx={{ fontWeight: 700 }} gutterBottom>
-          چارت سازمانی
-        </Typography>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 2,
+            mb: 3,
+          }}
+        >
+          <Typography variant="h5" sx={{ fontWeight: 700 }}>
+            چارت سازمانی
+          </Typography>
+          <Autocomplete
+            options={organizations.data ?? []}
+            value={activeOrg}
+            onChange={(_, value) => setSelectedOrg(value)}
+            onInputChange={(_, value, reason) => {
+              if (reason === "input" || reason === "clear") {
+                setOrgSearchTerm(value);
+              }
+            }}
+            getOptionLabel={(option) => option.name}
+            isOptionEqualToValue={(option, value) => option.id === value.id}
+            size="small"
+            sx={{ minWidth: 280 }}
+            loading={organizations.isFetching}
+            renderOption={(props, option) => {
+              const { key, ...optionProps } = props;
+              return (
+                <Box
+                  component="li"
+                  key={key}
+                  {...optionProps}
+                  sx={{
+                    display: "flex",
+                    gap: 1,
+                    alignItems: "center",
+                    paddingInlineStart: `${16 + option.depth * 16}px !important`,
+                  }}
+                >
+                  <Typography variant="body2">{option.name}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {option.code}
+                  </Typography>
+                </Box>
+              );
+            }}
+            renderInput={(params) => (
+              <TextField {...params} label="انتخاب واحد سازمانی" />
+            )}
+          />
+        </Box>
         {organizationId === null && (
           <Alert severity="warning">سازمان کاربر مشخص نیست.</Alert>
         )}
@@ -68,7 +136,9 @@ function OrgChartContent() {
           <Alert severity="error">خطا در دریافت ساختار سازمانی.</Alert>
         )}
         {!isLoading && !isError && roots.length === 0 && (
-          <Alert severity="info">پستی در این سازمان ثبت نشده است.</Alert>
+          <Alert severity="info">
+            پستی در واحد «{activeOrg?.name ?? "انتخاب‌شده"}» ثبت نشده است.
+          </Alert>
         )}
         {!isLoading && !isError && (
           <OrgChartTree

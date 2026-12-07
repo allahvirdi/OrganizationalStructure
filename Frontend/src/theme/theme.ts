@@ -4,29 +4,29 @@ import { createTheme, type PaletteMode } from "@mui/material/styles";
  * پالت‌های استخراج‌شده از SampleAdminPanel (مرجع بصری/UX).
  */
 const ink = {
-  50: "#f6f8fa",
-  100: "#e9eef2",
-  200: "#d7e0e7",
-  300: "#b9c8d3",
-  400: "#8ea3b2",
-  500: "#617889",
-  600: "#486070",
-  700: "#384b59",
-  800: "#293944",
-  900: "#17242c",
+  50: "#f8fafc",
+  100: "#f1f5f9",
+  200: "#e2e8f0",
+  300: "#cbd5e1",
+  400: "#94a3b8",
+  500: "#64748b",
+  600: "#475569",
+  700: "#334155",
+  800: "#1e293b",
+  900: "#0f172a",
 };
 
 const brand = {
-  50: "#ecfdf9",
-  100: "#d0f9ef",
-  200: "#a3f1df",
-  300: "#6be2cb",
-  400: "#30c9ae",
-  500: "#13ad96",
-  600: "#0a8b7b",
-  700: "#0b7065",
-  800: "#0d594f",
-  900: "#0e4a43",
+  50: "#ecfdf5",
+  100: "#d1fae5",
+  200: "#a7f3d0",
+  300: "#6ee7b7",
+  400: "#34d399",
+  500: "#10b981",
+  600: "#059669",
+  700: "#047857",
+  800: "#065f46",
+  900: "#064e3b",
 };
 
 const secondaryScale = {
@@ -79,8 +79,8 @@ export function createAppTheme(mode: PaletteMode) {
         contrastText: "#ffffff",
       },
       background: {
-        default: isDark ? "#111b22" : "#f7f9fb",
-        paper: isDark ? "#18252d" : "#ffffff",
+        default: isDark ? "#0f172a" : "#f8fafc",
+        paper: isDark ? "#1e293b" : "#ffffff",
       },
       text: {
         primary: isDark ? "#ffffff" : ink[900],
