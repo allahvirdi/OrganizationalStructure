@@ -155,7 +155,7 @@ function SidebarContent({
             bgcolor: "primary.main",
             color: "#fff",
             flexShrink: 0,
-            boxShadow: "0 10px 15px rgba(5, 150, 105, 0.22)",
+            boxShadow: "0 10px 15px rgba(37, 99, 235, 0.22)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -191,15 +191,7 @@ function SidebarContent({
               href={item.path}
               onClick={onNavigate}
               selected={active}
-              sx={{
-                borderRadius: "12px",
-                "&.Mui-selected": {
-                  bgcolor: "primary.main",
-                  color: "#fff",
-                  "&:hover": { bgcolor: "primary.dark" },
-                  "& .MuiListItemIcon-root": { color: "#fff" },
-                },
-              }}
+              sx={{ borderRadius: "10px", border: "1px solid transparent" }}
             >
               <ListItemIcon sx={{ minWidth: 36 }}>
                 <Icon fontSize="small" />
@@ -321,11 +313,11 @@ function Header({
       sx={{
         borderBottom: 1,
         borderColor: "divider",
-        bgcolor: "background.default",
+        bgcolor: "background.paper",
         backdropFilter: "blur(24px)",
       }}
     >
-      <Toolbar sx={{ height: 82, minHeight: "82px !important", px: { xs: 2, sm: 3, lg: 4 }, gap: 1.5 }}>
+      <Toolbar sx={{ height: 64, minHeight: "64px !important", px: { xs: 2, sm: 3, lg: 4 }, gap: 1.5 }}>
         <IconButton
           onClick={onMenu}
           sx={{ display: { lg: "none" }, ml: 1 }}

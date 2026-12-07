@@ -168,7 +168,7 @@ export default function LandingLoginPage() {
               justifyContent: "center",
               bgcolor: "primary.main",
               color: "#fff",
-              boxShadow: "0 18px 50px rgba(5, 150, 105, 0.22)",
+              boxShadow: "0 18px 50px rgba(37, 99, 235, 0.22)",
             }}
           >
             <AccountTreeIcon />

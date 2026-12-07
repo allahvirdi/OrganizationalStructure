@@ -17,16 +17,16 @@ const ink = {
 };
 
 const brand = {
-  50: "#ecfdf5",
-  100: "#d1fae5",
-  200: "#a7f3d0",
-  300: "#6ee7b7",
-  400: "#34d399",
-  500: "#10b981",
-  600: "#059669",
-  700: "#047857",
-  800: "#065f46",
-  900: "#064e3b",
+  50: "#eff6ff",
+  100: "#dbeafe",
+  200: "#bfdbfe",
+  300: "#93c5fd",
+  400: "#60a5fa",
+  500: "#3b82f6",
+  600: "#2563eb",
+  700: "#1d4ed8",
+  800: "#1e40af",
+  900: "#1e3a8a",
 };
 
 const secondaryScale = {
@@ -79,8 +79,8 @@ export function createAppTheme(mode: PaletteMode) {
         contrastText: "#ffffff",
       },
       background: {
-        default: isDark ? "#0f172a" : "#f8fafc",
-        paper: isDark ? "#1e293b" : "#ffffff",
+        default: isDark ? "#020617" : "#f8fafc",
+        paper: isDark ? "#0f172a" : "#ffffff",
       },
       text: {
         primary: isDark ? "#ffffff" : ink[900],
@@ -156,7 +156,7 @@ export function createAppTheme(mode: PaletteMode) {
             fontSize: 13,
             "&.MuiButton-contained.MuiButton-colorPrimary": {
               backgroundColor: brand[600],
-              boxShadow: "0 10px 24px rgba(10, 139, 123, 0.22)",
+              boxShadow: "0 8px 20px rgba(37, 99, 235, 0.22)",
               "&:hover": { backgroundColor: brand[700] },
             },
           },
@@ -178,7 +178,7 @@ export function createAppTheme(mode: PaletteMode) {
             "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
               borderColor: brand[500],
               borderWidth: 1,
-              boxShadow: "0 0 0 4px rgba(19, 173, 150, 0.10)",
+              boxShadow: "0 0 0 4px rgba(37, 99, 235, 0.12)",
             },
           },
         },
@@ -199,13 +199,14 @@ export function createAppTheme(mode: PaletteMode) {
               color: isDark ? "#ffffff" : ink[800],
             },
             "&.Mui-selected": {
-              backgroundColor: isDark ? "rgba(19, 173, 150, 0.15)" : brand[50],
+              backgroundColor: isDark ? "rgba(37, 99, 235, 0.18)" : brand[50],
               color: isDark ? brand[300] : brand[700],
+              border: `1px solid ${isDark ? "rgba(30, 64, 175, 0.7)" : brand[200]}`,
               fontWeight: 700,
               "&:hover": {
-                backgroundColor: isDark ? "rgba(19, 173, 150, 0.18)" : brand[100],
+                backgroundColor: isDark ? "rgba(37, 99, 235, 0.25)" : brand[100],
               },
-              "& .MuiListItemIcon-root": { color: isDark ? brand[300] : brand[600] },
+              "& .MuiListItemIcon-root": { color: isDark ? brand[400] : brand[700] },
             },
           },
         },
@@ -231,7 +232,7 @@ export function createAppTheme(mode: PaletteMode) {
       MuiCssBaseline: {
         styleOverrides: {
           html: {
-            backgroundColor: isDark ? "#111b22" : "#f7f9fb",
+            backgroundColor: isDark ? "#020617" : "#f8fafc",
           },
           body: {
             fontFamily: fontStack,
