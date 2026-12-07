@@ -32,16 +32,27 @@ export default function OrgChartPage() {
 function OrgChartContent() {
   const { data: user } = useMe();
   const [selectedOrg, setSelectedOrg] = React.useState<OrganizationOption | null>(null);
-  const [orgSearchTerm, setOrgSearchTerm] = React.useState("");
+  const [orgInputValue, setOrgInputValue] = React.useState("");
+  const hasInitializedInputRef = React.useRef(false);
 
-  const organizations = useOrganizations({ searchTerm: orgSearchTerm });
+  const organizations = useOrganizations();
 
   // سازمان پیش‌فرض: سازمان خود کاربر جاری
-  const defaultOrg =
-    organizations.data?.find((o) => o.isCurrent) ??
-    (user?.organizationId
-      ? organizations.data?.find((o) => o.id === user.organizationId) ?? null
-      : null);
+  const defaultOrg = React.useMemo(
+    () =>
+      organizations.data?.find((o) => o.isCurrent) ??
+      (user?.organizationId
+        ? organizations.data?.find((o) => o.id === user.organizationId) ?? null
+        : null),
+    [organizations.data, user?.organizationId],
+  );
+
+  React.useEffect(() => {
+    if (!hasInitializedInputRef.current && defaultOrg) {
+      hasInitializedInputRef.current = true;
+      setOrgInputValue(defaultOrg.name);
+    }
+  }, [defaultOrg]);
 
   const activeOrg = selectedOrg ?? defaultOrg;
   const organizationId = activeOrg?.id ?? user?.organizationId ?? null;
@@ -87,11 +98,31 @@ function OrgChartContent() {
           <Autocomplete
             options={organizations.data ?? []}
             value={activeOrg}
-            onChange={(_, value) => setSelectedOrg(value)}
+            inputValue={orgInputValue}
+            onChange={(_, value) => {
+              setSelectedOrg(value);
+              setOrgInputValue(value?.name ?? "");
+            }}
             onInputChange={(_, value, reason) => {
-              if (reason === "input" || reason === "clear") {
-                setOrgSearchTerm(value);
+              if (reason === "input") {
+                hasInitializedInputRef.current = true;
+                setOrgInputValue(value);
+              } else if (reason === "clear") {
+                hasInitializedInputRef.current = true;
+                setOrgInputValue("");
+                setSelectedOrg(null);
               }
+            }}
+            filterOptions={(options, state) => {
+              const q = state.inputValue.trim().toLowerCase();
+              if (!q || (activeOrg && q === activeOrg.name.trim().toLowerCase())) {
+                return options;
+              }
+              return options.filter(
+                (o) =>
+                  o.name.toLowerCase().includes(q) ||
+                  o.code.toLowerCase().includes(q),
+              );
             }}
             getOptionLabel={(option) => option.name}
             isOptionEqualToValue={(option, value) => option.id === value.id}

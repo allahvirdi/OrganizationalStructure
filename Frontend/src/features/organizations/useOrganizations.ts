@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchOrganizations } from "./api";
 
 export const organizationsQueryKey = ["organizations"] as const;
@@ -12,5 +12,6 @@ export function useOrganizations(input?: { searchTerm?: string }) {
   return useQuery({
     queryKey: [...organizationsQueryKey, input?.searchTerm ?? ""],
     queryFn: () => fetchOrganizations(input),
+    placeholderData: keepPreviousData,
   });
 }

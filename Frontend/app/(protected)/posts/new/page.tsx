@@ -63,7 +63,8 @@ function NewPostContent() {
   const [organization, setOrganization] = React.useState<OrganizationOption | null>(
     null,
   );
-  const [organizationSearchTerm, setOrganizationSearchTerm] = React.useState("");
+  const [orgInputValue, setOrgInputValue] = React.useState("");
+  const hasInitializedOrgInputRef = React.useRef(false);
   const [parent, setParent] = React.useState<PostSummary | null>(null);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [parentPage, setParentPage] = React.useState(1);
@@ -75,15 +76,21 @@ function NewPostContent() {
   >([]);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
 
-  const organizations = useOrganizations({ searchTerm: organizationSearchTerm });
-  // همان پرس‌وجو بدون فیلتر (کلید کش یکسان با حالت «عبارت خالی») برای تشخیص «نبود سازمان در محدوده».
-  const allOrganizations = useOrganizations();
+  const organizations = useOrganizations();
+  const allOrganizations = organizations;
 
-  // انتخاب پیش‌فرض «سازمان خود کاربر» فقط وقتی عبارت جستجو خالی است و کاربر انتخابی نکرده باشد.
-  const defaultOrganization =
-    organizationSearchTerm === ""
-      ? (organizations.data?.find((option) => option.isCurrent) ?? null)
-      : null;
+  const defaultOrganization = React.useMemo(
+    () => organizations.data?.find((option) => option.isCurrent) ?? null,
+    [organizations.data],
+  );
+
+  React.useEffect(() => {
+    if (!hasInitializedOrgInputRef.current && defaultOrganization) {
+      hasInitializedOrgInputRef.current = true;
+      setOrgInputValue(defaultOrganization.name);
+    }
+  }, [defaultOrganization]);
+
   const selectedOrganization = organization ?? defaultOrganization;
   const organizationId = selectedOrganization?.id;
 
@@ -211,15 +218,38 @@ function NewPostContent() {
             <Autocomplete
               options={organizations.data ?? []}
               value={selectedOrganization}
-              onChange={(_, value) => onOrganizationChange(value)}
+              inputValue={orgInputValue}
+              onChange={(_, value) => {
+                onOrganizationChange(value);
+                setOrgInputValue(value?.name ?? "");
+              }}
               onInputChange={(_, value, reason) => {
-                if (reason === "input" || reason === "clear") {
-                  setOrganizationSearchTerm(value);
+                if (reason === "input") {
+                  hasInitializedOrgInputRef.current = true;
+                  setOrgInputValue(value);
+                } else if (reason === "clear") {
+                  hasInitializedOrgInputRef.current = true;
+                  setOrgInputValue("");
+                  onOrganizationChange(null);
                 }
               }}
               getOptionLabel={(option) => option.name}
               isOptionEqualToValue={(option, value) => option.id === value.id}
-              filterOptions={(options) => options}
+              filterOptions={(options, state) => {
+                const q = state.inputValue.trim().toLowerCase();
+                if (
+                  !q ||
+                  (selectedOrganization &&
+                    q === selectedOrganization.name.trim().toLowerCase())
+                ) {
+                  return options;
+                }
+                return options.filter(
+                  (o) =>
+                    o.name.toLowerCase().includes(q) ||
+                    o.code.toLowerCase().includes(q),
+                );
+              }}
               loading={organizations.isFetching}
               disabled={createPost.isPending}
               loadingText="در حال دریافت سازمان‌ها..."
