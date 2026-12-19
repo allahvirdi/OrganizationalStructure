@@ -8,6 +8,7 @@ import AssignmentIcon from "@mui/icons-material/Assignment";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
 import ManageSearchIcon from "@mui/icons-material/ManageSearch";
+import NewReleasesOutlinedIcon from "@mui/icons-material/NewReleasesOutlined";
 
 /**
  * قلم منوی اصلی (مرتبط با روت‌ها + Permission لازم).
@@ -21,6 +22,7 @@ export interface MenuItem {
   permission?: string;
   anyOfPermissions?: readonly string[];
   adminOnly?: boolean;
+  systemAdminOnly?: boolean;
 }
 
 export const mainMenu: MenuItem[] = [
@@ -77,6 +79,13 @@ export const mainMenu: MenuItem[] = [
     icon: ManageSearchIcon,
     adminOnly: true,
   },
+  {
+    id: "releases",
+    label: "نگارش‌ها",
+    path: "/releases",
+    icon: NewReleasesOutlinedIcon,
+    systemAdminOnly: true,
+  },
 ];
 
 const ADMIN_ROLES = new Set(["Admin", "SystemAdmin", "مدیر سامانه", "مدیر سیستم"]);
@@ -84,16 +93,19 @@ const ADMIN_ROLES = new Set(["Admin", "SystemAdmin", "مدیر سامانه", "�
 /**
  * پالایش منو بر اساس دسترسی‌های کاربر.
  *
- * SystemAdmin معتبر IAM همه صفحات را می‌بیند؛ سایر کاربران فقط صفحات مجاز را.
+ * SystemAdmin معتبر IAM همه صفحات (از جمله نگارش‌ها) را می‌بیند؛ سایر کاربران فقط صفحات مجاز را.
  * این تصمیم نمایشی است؛ مجوز واقعی و محدوده سازمانی در بک‌اند اعمال می‌شوند.
  */
 export function filterMenuByPermissions(
   permissions: readonly string[] | null | undefined,
   roles: readonly string[] = [],
 ): MenuItem[] {
+  const isSystemAdmin = roles.includes("SystemAdmin");
   const isAdmin = roles.some((r) => ADMIN_ROLES.has(r));
-  if (isAdmin) return mainMenu;
+
   return mainMenu.filter((item) => {
+    if (item.systemAdminOnly) return isSystemAdmin;
+    if (isAdmin) return true;
     if (item.adminOnly) return false;
     if (item.anyOfPermissions && item.anyOfPermissions.length > 0) {
       return item.anyOfPermissions.some((permission) =>

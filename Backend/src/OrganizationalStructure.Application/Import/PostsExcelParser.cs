@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using OrganizationalStructure.Application.Common;
 using OrganizationalStructure.Application.Import.DTOs;
@@ -125,8 +126,14 @@ public sealed class PostsExcelParser
                 if (seenByCode.TryGetValue(code, out var existing))
                 {
                     var isIdenticalPost =
-                        string.Equals(existing.Title, title, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(existing.ParentCode, normalizedParentCode, StringComparison.OrdinalIgnoreCase);
+                        string.Equals(
+                            NormalizeForCompare(existing.Title),
+                            NormalizeForCompare(title),
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(
+                            NormalizeForCompare(existing.ParentCode),
+                            NormalizeForCompare(normalizedParentCode),
+                            StringComparison.OrdinalIgnoreCase);
 
                     if (isIdenticalPost)
                     {
@@ -135,7 +142,7 @@ public sealed class PostsExcelParser
                     }
 
                     return Result<IReadOnlyList<ImportPostRowDto>>.Failure(
-                        ImportErrors.DuplicateCodeInFile(code));
+                        ImportErrors.DuplicateCodeInFile(code, existing.Title, title));
                 }
 
                 var dto = new ImportPostRowDto(
@@ -194,5 +201,29 @@ public sealed class PostsExcelParser
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// نرمال‌سازی متن فارسی/عربی (حروف ي/ك، نیم‌فاصله و فاصله‌های اضافی) برای مقایسه دقیق‌تر پست‌های تکراری.
+    /// </summary>
+    private static string NormalizeForCompare(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        // جایگزینی نیم‌فاصله و nbsp با فاصله قبل از نرمال‌ساز، تا «کارشناس‌حراست» و «کارشناس حراست» برابر شناخته شوند.
+        var preNormalized = value
+            .Replace('ي', 'ی')
+            .Replace('ى', 'ی')
+            .Replace('ك', 'ک')
+            .Replace('\u200C', ' ')
+            .Replace('\u200D', ' ')
+            .Replace('\u00A0', ' ');
+
+        var normalized = PersianDigitNormalizer.NormalizeAndTrim(preNormalized) ?? string.Empty;
+
+        return Regex.Replace(normalized, @"\s+", " ").Trim();
     }
 }

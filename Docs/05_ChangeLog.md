@@ -24,6 +24,19 @@
 
 ---
 
+## [2026-12-19] - v1.1.0 — SystemAdmin Releases Page & Enhanced Shared Post Deduplication
+### Added
+- صفحه «نگارش‌ها» (`/releases`) همراه با `Frontend/src/config/releases.ts` و آیتم منوی `systemAdminOnly` مخصوص نقش **`SystemAdmin`**.
+- لینک مستقیم از نسخه فوتر سایدبار به `/releases` فقط برای `SystemAdmin`.
+
+### Changed
+- `PostsExcelParser.cs`: نرمال‌سازی حروف عربی (`ي`/`ك`)، نیم‌فاصله و فاصله‌های چندگانه هنگام مقایسه ردیف‌های تکراری پست مشترک (مثل `1039`).
+- `ImportErrors.DuplicateCodeInFile`: درج عنوان‌های متعارض در پیام خطا برای عیب‌یابی سریع فایل اکسل.
+- ارتقای نسخه در `Frontend/package.json` به **`1.1.0`**.
+- بروزرسانی قانون سراسری `sidebar-version.md` با الزام افزایش نسخه در هر تغییر.
+
+---
+
 ## [2026-12-19] - v1.0.1 — Shared Leaf Post Import & Multi-Employee Assignment
 ### Changed
 - `PostsExcelParser.cs`: نرمال‌سازی ارقام فارسی/عربی کد پست و کد والد و ادغام خودکار ردیف‌های کاملاً یکسان (کد پست، عنوان و کد والد برابر، مانند پست مشترک کارشناسی `1039`) به‌جای رد کل فایل اکسل.

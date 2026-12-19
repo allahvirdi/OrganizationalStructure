@@ -74,7 +74,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const navGroups = React.useMemo(() => {
     const mainIds = new Set(["dashboard", "org-chart"]);
     const coreIds = new Set(["posts", "employees", "responsibilities", "authorities"]);
-    const adminIds = new Set(["import", "logs"]);
+    const adminIds = new Set(["import", "logs", "releases"]);
 
     const groups: { title: string; items: MenuItem[] }[] = [
       { title: "ناوبری اصلی", items: visibleItems.filter((i) => mainIds.has(i.id)) },
@@ -87,7 +87,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const userNameText = displayUserName(user) || "کاربر سامانه";
   const primaryRole = user?.roles?.[0] ?? "کاربر";
   const avatarLetter = userNameText.trim().slice(0, 1) || "ک";
-  const appVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.0.0";
+  const appVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.1.0";
+  const isSystemAdmin = user?.roles?.includes("SystemAdmin") === true;
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 transition-colors">
@@ -171,13 +172,34 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Sidebar Footer — Software Version */}
       <div className="shrink-0 px-3 py-2.5 border-t border-slate-200 dark:border-slate-800 text-center">
         {collapsed ? (
-          <span
-            title={`نسخه ${appVersion}`}
-            className="text-[10px] font-medium text-slate-400 dark:text-slate-500 tabular-nums"
-            dir="ltr"
+          isSystemAdmin ? (
+            <Link
+              href="/releases"
+              title={`نسخه ${appVersion} — مشاهده نگارش‌ها`}
+              className="text-[10px] font-medium text-slate-400 hover:text-blue-600 dark:text-slate-500 dark:hover:text-blue-400 tabular-nums transition-colors"
+              dir="ltr"
+            >
+              v{appVersion}
+            </Link>
+          ) : (
+            <span
+              title={`نسخه ${appVersion}`}
+              className="text-[10px] font-medium text-slate-400 dark:text-slate-500 tabular-nums"
+              dir="ltr"
+            >
+              v{appVersion}
+            </span>
+          )
+        ) : isSystemAdmin ? (
+          <Link
+            href="/releases"
+            className="flex items-center justify-between text-[11px] text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 px-1 transition-colors"
           >
-            v{appVersion}
-          </span>
+            <span>نسخه نرم‌افزار</span>
+            <span className="font-semibold tabular-nums" dir="ltr">
+              v{appVersion}
+            </span>
+          </Link>
         ) : (
           <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
             <span>نسخه نرم‌افزار</span>

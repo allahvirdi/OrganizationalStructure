@@ -20,9 +20,16 @@ public static class ImportErrors
     /// ساخت خطای «کد تکراری در فایل».
     /// </summary>
     /// <param name="code">کد تکراری</param>
-    public static Error DuplicateCodeInFile(string code) => new(
+    /// <param name="existingTitle">عنوان ردیف اول (اختیاری)</param>
+    /// <param name="duplicateTitle">عنوان ردیف متعارض (اختیاری)</param>
+    public static Error DuplicateCodeInFile(
+        string code,
+        string? existingTitle = null,
+        string? duplicateTitle = null) => new(
         "Import.DuplicateCodeInFile",
-        $"کد پست {code} بیش از یک بار با مشخصات متفاوت در فایل آمده است. برای انتساب چند نفر به یک پست مشترک (مانند کارشناسی)، پست را یک‌بار در تب «ساختار پست‌ها» تعریف کرده و افراد را در تب «انتساب پست و پرسنل» به آن کد پست منتسب کنید.",
+        !string.IsNullOrWhiteSpace(existingTitle) && !string.IsNullOrWhiteSpace(duplicateTitle)
+            ? $"کد پست {code} بیش از یک بار با مشخصات متفاوت در فایل آمده است («{existingTitle}» و «{duplicateTitle}»). برای انتساب چند نفر به یک پست مشترک (مانند کارشناسی)، پست را یک‌بار در تب «ساختار پست‌ها» تعریف کرده و افراد را در تب «انتساب پست و پرسنل» به آن کد پست منتسب کنید."
+            : $"کد پست {code} بیش از یک بار با مشخصات متفاوت در فایل آمده است. برای انتساب چند نفر به یک پست مشترک (مانند کارشناسی)، پست را یک‌بار در تب «ساختار پست‌ها» تعریف کرده و افراد را در تب «انتساب پست و پرسنل» به آن کد پست منتسب کنید.",
         ErrorType.Validation);
 
     /// <summary>

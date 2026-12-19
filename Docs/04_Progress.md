@@ -6,6 +6,12 @@
 **آخرین به‌روزرسانی:** `2026-12-19`
 **Session مربوطه:** `Session-20261219-PostsHierarchy-OptionalEmployee-Token8h-AssignmentImport`
 
+## صفحه نگارش‌ها (مخصوص `SystemAdmin`) و بهبود تطبیق پست‌های مشترک — 2026-12-19 (`v1.1.0`)
+- صفحه جدید `/releases` (`Frontend/app/(protected)/releases/page.tsx`) و منبع داده [releases.ts](file:///C:/Users/HRST/OneDrive/Documents/GitHub/OrganizationalStructure/Frontend/src/config/releases.ts) ایجاد شد؛ نمایش در منوی کناری و دسترسی به صفحه و لینک فوتر سایدبار منحصراً برای نقش **`SystemAdmin`** مجاز است.
+- در `PostsExcelParser.cs` مقایسه `Title` و `ParentCode` برای تشخیص ردیف‌های یکسان پست مشترک (مانند `1039` با چند پرسنل) با نرمال‌سازی حروف فارسی/عربی (`ي`/`ك`)، نیم‌فاصله و فاصله‌های اضافی تقویت شد.
+- در `ImportErrors.DuplicateCodeInFile` پیام خطا در صورت تعارض عنوان، هر دو عنوان متعارض را نمایش می‌دهد.
+- قانون سراسری `sidebar-version.md` برای افزایش اجباری نسخه در هر تغییر بروزرسانی شد و نسخه پروژه در `package.json` به **`1.1.0`** ارتقا یافت.
+
 ## رفع خطای تکرار کد پست مشترک (`1039`) و انتساب چندنفره به پست کارشناسی — 2026-12-19 (`v1.0.1`)
 - پایگاه‌داده و دامنه (`EmployeePostAssignments` و `Employee.AssignToPost`) از قبل اجازه انتساب چند پرسنل مختلف به یک پست واحد (مثل آخرین نود کارشناسی) را می‌دادند؛ محدودیت فقط روی یکتایی `(TenantId, EmployeeId, PostId)` فعال است.
 - در `PostsExcelParser.cs` ردیف‌های کاملاً یکسان (کد پست، عنوان و کد والد برابر) با نرمال‌سازی ارقام فارسی/عربی ادغام می‌شوند تا تکرار کد یک پست مشترک کارشناسی (مانند `1039`) کل فایل اکسل را رد نکند.
