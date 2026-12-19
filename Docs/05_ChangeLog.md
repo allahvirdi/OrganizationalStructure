@@ -26,6 +26,7 @@
 
 ## [2026-12-19] - Session-20261219-PostsHierarchy-OptionalEmployee-Token8h-AssignmentImport
 ### Added
+- نمایش نسخه نرم‌افزار (`v1.0.0`) در فوتر سایدبار (`AppShell.tsx`) با خواندن مرکزی از `package.json` از طریق `NEXT_PUBLIC_APP_VERSION` در `next.config.ts`.
 - `POST /api/v1/import/post-assignments` و `GET /api/v1/import/post-assignments/template` همراه `PostAssignmentsExcelParser`, `ImportPostAssignmentsCommand/Handler/Validator` و `PostAssignmentsImportPanel.tsx` برای انتساب گروهی پست و پرسنل با ورودی «کد پست» و «کد پرسنلی».
 - نمای «نمودار درختی» در صفحه `/posts` با دکمه سوییچ بین جدول سلسله‌مراتبی و درخت سازمانی (`OrgChartTree`).
 - دکمه‌های دانلود قالب اکسل/CSV در پنل `جدول واسط` صفحه `/import`.

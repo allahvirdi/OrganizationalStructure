@@ -87,6 +87,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const userNameText = displayUserName(user) || "کاربر سامانه";
   const primaryRole = user?.roles?.[0] ?? "کاربر";
   const avatarLetter = userNameText.trim().slice(0, 1) || "ک";
+  const appVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.0.0";
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 transition-colors">
@@ -166,6 +167,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ))}
       </nav>
+
+      {/* Sidebar Footer — Software Version */}
+      <div className="shrink-0 px-3 py-2.5 border-t border-slate-200 dark:border-slate-800 text-center">
+        {collapsed ? (
+          <span
+            title={`نسخه ${appVersion}`}
+            className="text-[10px] font-medium text-slate-400 dark:text-slate-500 tabular-nums"
+            dir="ltr"
+          >
+            v{appVersion}
+          </span>
+        ) : (
+          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+            <span>نسخه نرم‌افزار</span>
+            <span
+              className="font-semibold text-slate-600 dark:text-slate-300 tabular-nums"
+              dir="ltr"
+            >
+              v{appVersion}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 
