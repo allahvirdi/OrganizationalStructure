@@ -159,6 +159,10 @@ function ImportContent() {
 
         <Divider sx={{ mb: 3 }} />
 
+        <Alert severity="info" sx={{ mb: 3 }}>
+          هر کد پست در ساختار سازمانی یک‌بار تعریف می‌شود. اگر چند نفر در یک پست مشترک (مانند کارشناسی) فعالیت می‌کنند، ردیف‌های کاملاً یکسان ادغام می‌شوند و انتساب چند نفر به همان کد پست در تب «انتساب پست و پرسنل» انجام می‌شود.
+        </Alert>
+
         <Autocomplete
           options={organizations.data ?? []}
           value={selectedOrganization}

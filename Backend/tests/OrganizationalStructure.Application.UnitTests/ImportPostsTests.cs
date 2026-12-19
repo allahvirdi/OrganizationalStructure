@@ -78,7 +78,7 @@ public sealed class ImportPostsTests
     }
 
     /// <summary>
-    /// کد تکراری در فایل باید خطای DuplicateCodeInFile بدهد.
+    /// کد تکراری با مشخصات متفاوت در فایل باید خطای DuplicateCodeInFile بدهد.
     /// </summary>
     [Fact]
     public void Parser_DuplicateCodeInFile_ShouldReturnError()
@@ -91,6 +91,66 @@ public sealed class ImportPostsTests
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Code.Should().Be("Import.DuplicateCodeInFile");
+    }
+
+    /// <summary>
+    /// ردیف‌های کاملاً یکسان برای یک پست مشترک (مانند کارشناسی 1039) باید به یک گره پست ادغام شوند.
+    /// </summary>
+    [Fact]
+    public void Parser_IdenticalDuplicateSharedPost_ShouldDeduplicateToOneNode()
+    {
+        var bytes = CreateExcelBytes(
+            new[] { "1010", "رئیس اداره", "", "" },
+            new[] { "1039", "کارشناس", "", "1010" },
+            new[] { "1039", "کارشناس", "", "1010" },
+            new[] { "۱۰۳۹", "کارشناس", "", "۱۰۱۰" });
+
+        var result = _parser.Parse(bytes);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().HaveCount(2);
+        result.Value!.Count(r => r.Code == "1039").Should().Be(1);
+    }
+
+    /// <summary>
+    /// چند پرسنل مختلف باید بتوانند به یک پست کارشناسی مشترک (مانند 1039) منتسب شوند.
+    /// </summary>
+    [Fact]
+    public async Task ImportPostAssignments_MultipleEmployeesToSamePost_ShouldSucceed()
+    {
+        var organizationId = Guid.NewGuid();
+        var (db, clock, user) = CreateContext(new[] { organizationId });
+
+        var post = OrganizationalStructure.Domain.Entities.Post.Create(
+            Guid.NewGuid(),
+            user.TenantId,
+            organizationId,
+            "1039",
+            "کارشناس",
+            null,
+            null,
+            clock.UtcNow);
+        db.Posts.Add(post);
+
+        var emp1 = OrganizationalStructure.Domain.Entities.Employee.Create(
+            Guid.NewGuid(), user.TenantId, organizationId, "00000001", "علی", "رضایی", "0013542419", null, null, clock.UtcNow);
+        var emp2 = OrganizationalStructure.Domain.Entities.Employee.Create(
+            Guid.NewGuid(), user.TenantId, organizationId, "00000002", "مریم", "احمدی", "0013542427", null, null, clock.UtcNow);
+        db.Employees.AddRange(emp1, emp2);
+        await db.SaveChangesAsync();
+
+        var handler = new ImportPostAssignmentsCommandHandler(db, clock, user);
+        var result = await handler.Handle(
+            new ImportPostAssignmentsCommand(organizationId, new[]
+            {
+                new ImportPostAssignmentRowDto(1, "1039", "00000001", true, null),
+                new ImportPostAssignmentRowDto(2, "1039", "00000002", true, null)
+            }),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.ImportedCount.Should().Be(2);
+        db.Assignments.Where(a => a.PostId == post.Id).Should().HaveCount(2);
     }
 
     /// <summary>

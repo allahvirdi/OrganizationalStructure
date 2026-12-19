@@ -73,15 +73,15 @@ public sealed class PostsExcelParser
             }
 
             var rows = new List<ImportPostRowDto>(dataRowCount);
-            var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenByCode = new Dictionary<string, ImportPostRowDto>(StringComparer.OrdinalIgnoreCase);
 
             for (var rowNumber = 2; rowNumber <= lastRow.RowNumber(); rowNumber++)
             {
                 var row = worksheet.Row(rowNumber);
-                var code = row.Cell(1).GetString().Trim();
+                var code = PersianDigitNormalizer.NormalizeAndTrim(row.Cell(1).GetString());
                 var title = row.Cell(2).GetString().Trim();
                 var description = row.Cell(3).GetString().Trim();
-                var parentCode = row.Cell(4).GetString().Trim();
+                var parentCode = PersianDigitNormalizer.NormalizeAndTrim(row.Cell(4).GetString());
 
                 // ردیف‌هایی که کد و عنوان هر دو خالی هستند نادیده گرفته می‌شوند
                 if (string.IsNullOrEmpty(code) && string.IsNullOrEmpty(title))
@@ -119,17 +119,33 @@ public sealed class PostsExcelParser
                         ImportErrors.InvalidFile($"ردیف {rowNumber - 1}: شرح پست بیش از ۱۰۰۰ کاراکتر است."));
                 }
 
-                if (!seenCodes.Add(code))
+                var normalizedDescription = string.IsNullOrEmpty(description) ? null : description;
+                var normalizedParentCode = string.IsNullOrEmpty(parentCode) ? null : parentCode;
+
+                if (seenByCode.TryGetValue(code, out var existing))
                 {
+                    var isIdenticalPost =
+                        string.Equals(existing.Title, title, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(existing.ParentCode, normalizedParentCode, StringComparison.OrdinalIgnoreCase);
+
+                    if (isIdenticalPost)
+                    {
+                        // ردیف تکراریِ کاملاً یکسان (مثلاً پست مشترک کارشناسی که برای چند نفر تکرار شده) ادغام می‌شود.
+                        continue;
+                    }
+
                     return Result<IReadOnlyList<ImportPostRowDto>>.Failure(
                         ImportErrors.DuplicateCodeInFile(code));
                 }
 
-                rows.Add(new ImportPostRowDto(
+                var dto = new ImportPostRowDto(
                     code,
                     title,
-                    string.IsNullOrEmpty(description) ? null : description,
-                    string.IsNullOrEmpty(parentCode) ? null : parentCode));
+                    normalizedDescription,
+                    normalizedParentCode);
+
+                seenByCode[code] = dto;
+                rows.Add(dto);
             }
 
             if (rows.Count == 0)

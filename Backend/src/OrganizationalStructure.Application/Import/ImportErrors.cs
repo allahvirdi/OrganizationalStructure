@@ -22,7 +22,7 @@ public static class ImportErrors
     /// <param name="code">کد تکراری</param>
     public static Error DuplicateCodeInFile(string code) => new(
         "Import.DuplicateCodeInFile",
-        $"کد پست {code} بیش از یک بار در فایل آمده است.",
+        $"کد پست {code} بیش از یک بار با مشخصات متفاوت در فایل آمده است. برای انتساب چند نفر به یک پست مشترک (مانند کارشناسی)، پست را یک‌بار در تب «ساختار پست‌ها» تعریف کرده و افراد را در تب «انتساب پست و پرسنل» به آن کد پست منتسب کنید.",
         ErrorType.Validation);
 
     /// <summary>
