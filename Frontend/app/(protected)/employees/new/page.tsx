@@ -21,6 +21,7 @@ import {
 } from "../../../../src/features/employees/schemas";
 import type { OrganizationOption } from "../../../../src/features/organizations/api";
 import { useOrganizations } from "../../../../src/features/organizations/useOrganizations";
+import JalaliDatePicker from "../../../../src/components/JalaliDatePicker";
 import { ApiError } from "../../../../src/lib/api/client";
 
 /**
@@ -55,7 +56,19 @@ function NewEmployeeContent() {
         firstName: values.firstName,
         lastName: values.lastName,
         nationalCode: values.nationalCode,
-        mobile: values.mobile,
+        mobile: values.mobile?.trim() ? values.mobile.trim() : null,
+        birthDate: values.birthDate?.trim() ? values.birthDate.trim() : null,
+        serviceYears:
+          values.serviceYears && values.serviceYears.trim() !== ""
+            ? Number(values.serviceYears)
+            : null,
+        serviceMonths:
+          values.serviceMonths && values.serviceMonths.trim() !== ""
+            ? Number(values.serviceMonths)
+            : null,
+        pezhvakMobile: values.pezhvakMobile?.trim()
+          ? values.pezhvakMobile.trim()
+          : null,
       },
       {
         onSuccess: (id) => router.replace(`/employees/${id}`),
@@ -77,6 +90,7 @@ function NewEmployeeContent() {
         <Paper sx={{ p: 3 }}>
           <Box
             component="form"
+            noValidate
             onSubmit={handleSubmit(onSubmit)}
             sx={{ display: "grid", gap: 2 }}
           >
@@ -111,7 +125,6 @@ function NewEmployeeContent() {
                       <TextField
                         {...params}
                         label="سازمان"
-                        required
                         error={Boolean(fieldState.error)}
                         helperText={fieldState.error?.message}
                       />
@@ -149,11 +162,47 @@ function NewEmployeeContent() {
               {...register("nationalCode")}
             />
             <TextField
-              label="شماره همراه"
+              label="شماره همراه (اختیاری)"
               fullWidth
               error={Boolean(errors.mobile)}
               helperText={errors.mobile?.message}
               {...register("mobile")}
+            />
+            <Controller
+              name="birthDate"
+              control={control}
+              render={({ field }) => (
+                <JalaliDatePicker
+                  label="تاریخ تولد (شمسی - اختیاری)"
+                  value={field.value || null}
+                  onChange={(iso) => field.onChange(iso ?? "")}
+                  error={Boolean(errors.birthDate)}
+                  helperText={errors.birthDate?.message}
+                />
+              )}
+            />
+            <Box sx={{ display: "flex", gap: 2 }}>
+              <TextField
+                label="سال سابقه (اختیاری)"
+                fullWidth
+                error={Boolean(errors.serviceYears)}
+                helperText={errors.serviceYears?.message}
+                {...register("serviceYears")}
+              />
+              <TextField
+                label="ماه سابقه (۰ تا ۱۱ - اختیاری)"
+                fullWidth
+                error={Boolean(errors.serviceMonths)}
+                helperText={errors.serviceMonths?.message}
+                {...register("serviceMonths")}
+              />
+            </Box>
+            <TextField
+              label="موبایل پژواک (اختیاری)"
+              fullWidth
+              error={Boolean(errors.pezhvakMobile)}
+              helperText={errors.pezhvakMobile?.message}
+              {...register("pezhvakMobile")}
             />
             {serverError && <Alert severity="error">{serverError}</Alert>}
             <Button

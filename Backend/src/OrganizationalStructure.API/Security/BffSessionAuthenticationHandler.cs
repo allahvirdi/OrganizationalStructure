@@ -78,8 +78,31 @@ public sealed class BffSessionAuthenticationHandler : AuthenticationHandler<Auth
             var validation = await _iam.ValidateAsync(session.AccessToken);
             if (!validation.IsValid)
             {
-                await _sessions.RemoveAsync(sessionId);
-                return AuthenticateResult.Fail("توکن نامعتبر است.");
+                if (!string.IsNullOrWhiteSpace(session.RefreshToken) && session.ExpiresAt > _clock.UtcNow)
+                {
+                    var refreshedToken = await _iam.RefreshAsync(session.RefreshToken);
+                    if (refreshedToken.IsSuccess && !string.IsNullOrWhiteSpace(refreshedToken.AccessToken))
+                    {
+                        var revalidated = await _iam.ValidateAsync(refreshedToken.AccessToken);
+                        if (revalidated.IsValid)
+                        {
+                            session = session with
+                            {
+                                AccessToken = refreshedToken.AccessToken,
+                                RefreshToken = string.IsNullOrWhiteSpace(refreshedToken.RefreshToken)
+                                    ? session.RefreshToken
+                                    : refreshedToken.RefreshToken,
+                            };
+                            validation = revalidated;
+                        }
+                    }
+                }
+
+                if (!validation.IsValid)
+                {
+                    await _sessions.RemoveAsync(sessionId);
+                    return AuthenticateResult.Fail("توکن نامعتبر است.");
+                }
             }
 
             var scope = session.VisibleOrganizationIds;

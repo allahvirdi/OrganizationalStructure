@@ -10,7 +10,12 @@ import {
   useStagingRows,
   useUploadToStaging,
 } from "./useImportStaging";
-import type { ImportBatch, StagingRow } from "./api";
+import {
+  EMPLOYEES_CSV_TEMPLATE_URL,
+  EMPLOYEES_EXCEL_TEMPLATE_URL,
+  type ImportBatch,
+  type StagingRow,
+} from "./api";
 import { ApiError } from "../../lib/api/client";
 import { formatJalali, isoToJalali } from "../../lib/date/jalali";
 
@@ -40,6 +45,7 @@ import {
   Typography,
 } from "@mui/material";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
+import DownloadIcon from "@mui/icons-material/Download";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
@@ -166,6 +172,29 @@ export default function StagingBatchesPanel() {
         </Typography>
 
         <Divider sx={{ mb: 3 }} />
+
+        <Box sx={{ display: "flex", gap: 1.5, mb: 2, flexWrap: "wrap" }}>
+          <Button
+            variant="outlined"
+            size="small"
+            component="a"
+            href={EMPLOYEES_EXCEL_TEMPLATE_URL}
+            download
+            startIcon={<DownloadIcon />}
+          >
+            دانلود قالب اکسل (.xlsx)
+          </Button>
+          <Button
+            variant="outlined"
+            size="small"
+            component="a"
+            href={EMPLOYEES_CSV_TEMPLATE_URL}
+            download
+            startIcon={<DownloadIcon />}
+          >
+            دانلود قالب CSV
+          </Button>
+        </Box>
 
         <Box sx={{ display: "flex", gap: 2, mb: 3, flexWrap: "wrap", alignItems: "center" }}>
           <Autocomplete

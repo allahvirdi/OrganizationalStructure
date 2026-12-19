@@ -32,13 +32,8 @@ public sealed class UpdateSupplementaryCommandValidator : AbstractValidator<Upda
             .WithName("ServiceRecord");
 
         RuleFor(x => x.PezhvakMobile)
-            .NotEmpty()
-            .WithMessage("شماره ثبت‌شده در پیام‌رسان پژواک الزامی است.")
             .Matches("^09[0-9]{9}$")
-            .WithMessage("شماره پژواک باید فرمت موبایل ایرانی معتبر داشته باشد (مانند 09191234567).");
-
-        RuleFor(x => x.PezhvakIsActive)
-            .NotNull()
-            .WithMessage("وضعیت فعال بودن شماره در شبکه پژواک الزامی است.");
+            .WithMessage("شماره پژواک باید فرمت موبایل ایرانی معتبر داشته باشد (مانند 09191234567).")
+            .When(x => !string.IsNullOrWhiteSpace(x.PezhvakMobile));
     }
 }

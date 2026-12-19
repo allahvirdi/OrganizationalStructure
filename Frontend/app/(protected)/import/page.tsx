@@ -7,6 +7,7 @@ import { useImportPosts } from "../../../src/features/import/useImportPosts";
 import { POSTS_TEMPLATE_URL } from "../../../src/features/import/api";
 import EmployeesImportPanel from "../../../src/features/import/EmployeesImportPanel";
 import StagingBatchesPanel from "../../../src/features/import/StagingBatchesPanel";
+import PostAssignmentsImportPanel from "../../../src/features/import/PostAssignmentsImportPanel";
 import { useMe } from "../../../src/features/auth/useAuth";
 import { hasPermission } from "../../../src/lib/permissions";
 import { ApiError } from "../../../src/lib/api/client";
@@ -38,13 +39,24 @@ export default function ImportPage() {
     user,
     "OrganizationStructure.Employee.Import",
   );
+  const canAssignPosts = hasPermission(
+    user,
+    "OrganizationStructure.Employee.AssignPost",
+  );
   const [requestedTab, setRequestedTab] = React.useState<number | null>(null);
-  const firstAllowedTab = canImportPosts ? 0 : canImportEmployees ? 1 : 2;
+  const firstAllowedTab = canImportPosts
+    ? 0
+    : canImportEmployees
+      ? 1
+      : canAssignPosts
+        ? 3
+        : 2;
   const tab =
     requestedTab !== null &&
     ((requestedTab === 0 && canImportPosts) ||
       (requestedTab === 1 && canImportEmployees) ||
-      (requestedTab === 2 && canImportEmployees))
+      (requestedTab === 2 && canImportEmployees) ||
+      (requestedTab === 3 && canAssignPosts))
       ? requestedTab
       : firstAllowedTab;
 
@@ -56,7 +68,7 @@ export default function ImportPage() {
     );
   }
 
-  if (!canImportPosts && !canImportEmployees) {
+  if (!canImportPosts && !canImportEmployees && !canAssignPosts) {
     return (
       <Container maxWidth="sm" sx={{ py: 4 }}>
         <Alert severity="warning">برای این بخش دسترسی ندارید.</Alert>
@@ -66,21 +78,24 @@ export default function ImportPage() {
 
   return (
     <>
-      <Container maxWidth="sm" sx={{ pt: 4, pb: 1 }}>
+      <Container maxWidth="md" sx={{ pt: 4, pb: 1 }}>
         <Tabs
           value={tab}
           onChange={(_, newValue) => setRequestedTab(newValue)}
-          variant="fullWidth"
+          variant="scrollable"
+          scrollButtons="auto"
         >
           <Tab label="ساختار پست‌ها" disabled={!canImportPosts} />
           <Tab label="پرسنل" disabled={!canImportEmployees} />
           <Tab label="جدول واسط" disabled={!canImportEmployees} />
+          <Tab label="انتساب پست و پرسنل" disabled={!canAssignPosts} />
         </Tabs>
       </Container>
 
       {tab === 0 && canImportPosts ? <ImportContent /> : null}
       {tab === 1 && canImportEmployees ? <EmployeesImportPanel /> : null}
       {tab === 2 && canImportEmployees ? <StagingBatchesPanel /> : null}
+      {tab === 3 && canAssignPosts ? <PostAssignmentsImportPanel /> : null}
     </>
   );
 }

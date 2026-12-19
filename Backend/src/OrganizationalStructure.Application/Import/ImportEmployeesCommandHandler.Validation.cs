@@ -61,13 +61,8 @@ public sealed partial class ImportEmployeesCommandHandler
             return RowFailure(row.RowNumber, "کد ملی معتبر نیست.");
         }
 
-        var mobile = row.Mobile;
-        if (string.IsNullOrWhiteSpace(mobile))
-        {
-            return RowFailure(row.RowNumber, "شماره همراه الزامی است.");
-        }
-
-        if (!IranianMobileRegex.IsMatch(mobile!))
+        var mobile = string.IsNullOrWhiteSpace(row.Mobile) ? null : row.Mobile.Trim();
+        if (mobile is not null && !IranianMobileRegex.IsMatch(mobile))
         {
             return RowFailure(row.RowNumber, "فرمت شماره همراه معتبر نیست.");
         }

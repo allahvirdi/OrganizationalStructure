@@ -2,12 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   Alert,
   Autocomplete,
   Box,
   Button,
   Chip,
+  CircularProgress,
   Container,
   Paper,
   Table,
@@ -18,11 +20,17 @@ import {
   TablePagination,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
+import TableRowsIcon from "@mui/icons-material/TableRows";
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import RequirePermission from "../../../src/components/RequirePermission";
 import { useMe } from "../../../src/features/auth/useAuth";
 import { usePosts, useSetPostStatus } from "../../../src/features/posts/usePosts";
+import { fetchOrgPosts, fetchSubtree } from "../../../src/features/org-chart/api";
+import OrgChartTree from "../../../src/features/org-chart/OrgChartTree";
 import { ApiError } from "../../../src/lib/api/client";
 import type { OrganizationOption } from "../../../src/features/organizations/api";
 import { useOrganizations } from "../../../src/features/organizations/useOrganizations";
@@ -42,6 +50,7 @@ export default function PostsPage() {
 
 function PostsContent() {
   const { data: user } = useMe();
+  const [viewMode, setViewMode] = React.useState<"table" | "tree">("table");
   const [page, setPage] = React.useState(0);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [draft, setDraft] = React.useState("");
@@ -50,12 +59,40 @@ function PostsContent() {
 
   const organizations = useOrganizations({ searchTerm: organizationSearchTerm });
 
+  const treeOrganizationId =
+    organizationFilter?.id ??
+    organizations.data?.find((o) => o.isCurrent)?.id ??
+    user?.organizationId ??
+    null;
+
   const postsQuery = usePosts({
     organizationId: organizationFilter?.id || undefined,
     searchTerm: searchTerm || undefined,
     page: page + 1,
     pageSize,
   });
+
+  const treePostsQuery = useQuery({
+    queryKey: ["posts-tree-roots", treeOrganizationId],
+    queryFn: () => fetchOrgPosts(treeOrganizationId!),
+    enabled: viewMode === "tree" && treeOrganizationId !== null,
+  });
+
+  const treeRoots =
+    treePostsQuery.data?.items.filter((p) => p.parentId === null) ?? [];
+
+  const subtrees = useQueries({
+    queries: treeRoots.map((root) => ({
+      queryKey: ["posts-subtree", root.id],
+      queryFn: () => fetchSubtree(root.id),
+      enabled: viewMode === "tree" && treeOrganizationId !== null,
+    })),
+  });
+
+  const treeLoading =
+    treePostsQuery.isLoading || subtrees.some((q) => q.isLoading);
+  const treeError =
+    treePostsQuery.isError || subtrees.some((q) => q.isError);
 
   return (
     <Container maxWidth="lg">
@@ -65,17 +102,38 @@ function PostsContent() {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
+            flexWrap: "wrap",
+            gap: 2,
             mb: 2,
           }}
         >
           <Typography variant="h5" sx={{ fontWeight: 700 }}>
             پست‌های سازمانی
           </Typography>
-          <RequirePermission permission="OrganizationStructure.Post.Create" fallback={null}>
-            <Button component={Link} href="/posts/new" variant="contained">
-              پست جدید
-            </Button>
-          </RequirePermission>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={viewMode}
+              onChange={(_, next) => {
+                if (next) setViewMode(next);
+              }}
+            >
+              <ToggleButton value="table">
+                <TableRowsIcon fontSize="small" sx={{ ml: 0.5 }} />
+                جدول سلسله‌مراتبی
+              </ToggleButton>
+              <ToggleButton value="tree">
+                <AccountTreeIcon fontSize="small" sx={{ ml: 0.5 }} />
+                نمودار درختی
+              </ToggleButton>
+            </ToggleButtonGroup>
+            <RequirePermission permission="OrganizationStructure.Post.Create" fallback={null}>
+              <Button component={Link} href="/posts/new" variant="contained">
+                پست جدید
+              </Button>
+            </RequirePermission>
+          </Box>
         </Box>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: 2, alignItems: "center" }}>
           <TextField
@@ -157,39 +215,64 @@ function PostsContent() {
             </Button>
           )}
         </Box>
-        {postsQuery.isError && (
-          <Alert severity="error">خطا در دریافت فهرست پست‌ها.</Alert>
+        {viewMode === "tree" ? (
+          <Paper sx={{ p: 3 }}>
+            {treeLoading && (
+              <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+                <CircularProgress />
+              </Box>
+            )}
+            {treeError && (
+              <Alert severity="error">خطا در دریافت نمودار درختی پست‌ها.</Alert>
+            )}
+            {!treeLoading && !treeError && treeRoots.length === 0 && (
+              <Alert severity="info">
+                پستی برای نمایش در نمودار درختی این سازمان ثبت نشده است.
+              </Alert>
+            )}
+            {!treeLoading && !treeError && subtrees.length > 0 && (
+              <OrgChartTree
+                roots={subtrees.map((q) => q.data).filter((x): x is NonNullable<typeof x> => Boolean(x))}
+              />
+            )}
+          </Paper>
+        ) : (
+          <>
+            {postsQuery.isError && (
+              <Alert severity="error">خطا در دریافت فهرست پست‌ها.</Alert>
+            )}
+            <TableContainer component={Paper}>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>کد</TableCell>
+                    <TableCell>عنوان</TableCell>
+                    <TableCell>سازمان</TableCell>
+                    <TableCell>حق امضا / مسئولیت</TableCell>
+                    <TableCell>وضعیت</TableCell>
+                    <TableCell>عملیات</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {(postsQuery.data?.items ?? []).map((post) => (
+                    <PostRow key={post.id} post={post} />
+                  ))}
+                </TableBody>
+              </Table>
+              <TablePagination
+                component="div"
+                count={postsQuery.data?.totalCount ?? 0}
+                page={page}
+                rowsPerPage={pageSize}
+                rowsPerPageOptions={[pageSize]}
+                onPageChange={(_, next) => setPage(next)}
+                labelDisplayedRows={({ from, to, count }) =>
+                  `${from} تا ${to} از ${count}`
+                }
+              />
+            </TableContainer>
+          </>
         )}
-        <TableContainer component={Paper}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>کد</TableCell>
-                <TableCell>عنوان</TableCell>
-                <TableCell>سازمان</TableCell>
-                <TableCell>حق امضا / مسئولیت</TableCell>
-                <TableCell>وضعیت</TableCell>
-                <TableCell>عملیات</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(postsQuery.data?.items ?? []).map((post) => (
-                <PostRow key={post.id} post={post} />
-              ))}
-            </TableBody>
-          </Table>
-          <TablePagination
-            component="div"
-            count={postsQuery.data?.totalCount ?? 0}
-            page={page}
-            rowsPerPage={pageSize}
-            rowsPerPageOptions={[pageSize]}
-            onPageChange={(_, next) => setPage(next)}
-            labelDisplayedRows={({ from, to, count }) =>
-              `${from} تا ${to} از ${count}`
-            }
-          />
-        </TableContainer>
       </Box>
     </Container>
   );

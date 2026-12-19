@@ -24,6 +24,23 @@
 
 ---
 
+## [2026-12-19] - Session-20261219-PostsHierarchy-OptionalEmployee-Token8h-AssignmentImport
+### Added
+- `POST /api/v1/import/post-assignments` و `GET /api/v1/import/post-assignments/template` همراه `PostAssignmentsExcelParser`, `ImportPostAssignmentsCommand/Handler/Validator` و `PostAssignmentsImportPanel.tsx` برای انتساب گروهی پست و پرسنل با ورودی «کد پست» و «کد پرسنلی».
+- نمای «نمودار درختی» در صفحه `/posts` با دکمه سوییچ بین جدول سلسله‌مراتبی و درخت سازمانی (`OrgChartTree`).
+- دکمه‌های دانلود قالب اکسل/CSV در پنل `جدول واسط` صفحه `/import`.
+
+### Changed
+- `SearchPostsQueryHandler` پست‌ها را بر اساس عمق سلسله‌مراتب (از بالاترین مقام به پایین‌ترین مقام) و سپس کد پست مرتب می‌کند.
+- فیلدهای «شماره همراه»، «تاریخ تولد (شمسی)»، «سال سابقه»، «ماه سابقه» و «موبایل پژواک» در بک‌اند (`CreateEmployee`, `UpdateEmployee`, `UpdateSupplementary`, `ImportEmployees`) و فرانت‌اند (`schemas.ts`, `/employees/new`, `/employees/[id]`) اختیاری شدند.
+- اعتبارسنجی فرم‌های پرسنل در فرانت‌اند به‌صورت کامل به `zod` + `react-hook-form` (`noValidate` بدون `required` HTML5) منتقل شد.
+- `IamOptions.SessionMinutes` به `480` دقیقه (۸ ساعت) تغییر یافت و `BffSessionAuthenticationHandler` هنگام انقضای Access Token (۱ ساعت) تمدید خودکار با `RefreshAsync` انجام می‌دهد.
+
+### Validation
+- `dotnet test` روی کل راه‌حل: **۲۶۲ تست سبز** (Domain 37 · Application 113 · Infrastructure 27 · Architecture 4 · Integration 81).
+
+---
+
 ## [2026-09-20] - Session-20260920-Phase7-EmployeeImport / Phase 7
 ### Added
 - `POST /api/v1/import/employees` — ورود دسته‌جمعی پرسنل یک سازمان از فایل `.xlsx` یا `.csv` (اتمیک، با مجوز `OrganizationStructure.Employee.Import`).

@@ -57,13 +57,23 @@ public sealed class SearchPostsQueryHandler : IRequestHandler<SearchPostsQuery, 
             query = query.Where(p => p.IsActive == request.IsActive.Value);
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        var allScopeNodes = await _db.Posts
+            .AsNoTracking()
+            .Where(p => scope.Contains(p.OrganizationId))
+            .Select(p => new { p.Id, p.ParentId, p.Code })
+            .ToListAsync(cancellationToken);
 
-        var items = await query
-            .OrderBy(p => p.Code)
+        var depthMap = ComputeHierarchyDepths(allScopeNodes.Select(n => (n.Id, n.ParentId)));
+
+        var filteredPosts = await query.ToListAsync(cancellationToken);
+        var totalCount = filteredPosts.Count;
+
+        var items = filteredPosts
+            .OrderBy(p => depthMap.GetValueOrDefault(p.Id, int.MaxValue))
+            .ThenBy(p => p.Code, StringComparer.Ordinal)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         var organizationNames = _currentUser.VisibleOrganizations
             .ToDictionary(organization => organization.Id, organization => organization.Name);
@@ -119,5 +129,43 @@ public sealed class SearchPostsQueryHandler : IRequestHandler<SearchPostsQuery, 
             request.PageSize);
 
         return Result<PagedResult<PostSummaryDto>>.Success(result);
+    }
+
+    private static Dictionary<Guid, int> ComputeHierarchyDepths(IEnumerable<(Guid Id, Guid? ParentId)> nodes)
+    {
+        var parentById = nodes.ToDictionary(n => n.Id, n => n.ParentId);
+        var depths = new Dictionary<Guid, int>(parentById.Count);
+
+        int ResolveDepth(Guid id, HashSet<Guid> visiting)
+        {
+            if (depths.TryGetValue(id, out var cached))
+            {
+                return cached;
+            }
+
+            if (!parentById.TryGetValue(id, out var parentId) || !parentId.HasValue)
+            {
+                depths[id] = 0;
+                return 0;
+            }
+
+            if (!parentById.ContainsKey(parentId.Value) || !visiting.Add(id))
+            {
+                depths[id] = 0;
+                return 0;
+            }
+
+            var depth = ResolveDepth(parentId.Value, visiting) + 1;
+            visiting.Remove(id);
+            depths[id] = depth;
+            return depth;
+        }
+
+        foreach (var id in parentById.Keys)
+        {
+            ResolveDepth(id, new HashSet<Guid>());
+        }
+
+        return depths;
     }
 }

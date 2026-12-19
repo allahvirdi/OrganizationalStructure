@@ -70,7 +70,7 @@ public sealed class IamOptions
     public int ValidationCacheSeconds { get; set; } = 60;
 
     /// <summary>
-    /// مدت نشست BFF به دقیقه.
+    /// مدت نشست BFF به دقیقه (هم‌تراز با طول عمر ۸ ساعته Refresh Token).
     /// </summary>
-    public int SessionMinutes { get; set; } = 30;
+    public int SessionMinutes { get; set; } = 480;
 }

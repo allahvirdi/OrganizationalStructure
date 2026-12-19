@@ -261,12 +261,12 @@ public sealed class EmployeesController : ApiControllerBase
 /// <param name="FirstName">نام</param>
 /// <param name="LastName">نام خانوادگی</param>
 /// <param name="NationalCode">کد ملی</param>
-/// <param name="Mobile">شماره همراه (اجباری، فرمت ایرانی)</param>
+/// <param name="Mobile">شماره همراه (اختیاری، فرمت ایرانی)</param>
 public sealed record UpdateEmployeeRequest(
     string FirstName,
     string LastName,
     string NationalCode,
-    string Mobile);
+    string? Mobile);
 
 /// <summary>
 /// بدنه درخواست ویرایش اطلاعات تکمیلی.
@@ -274,8 +274,8 @@ public sealed record UpdateEmployeeRequest(
 /// <param name="BirthDate">تاریخ تولد (اختیاری)</param>
 /// <param name="ServiceYears">سال سابقه حضور در حراست (اختیاری؛ همراه ماه)</param>
 /// <param name="ServiceMonths">ماه سابقه حضور در حراست (اختیاری؛ همراه سال)</param>
-/// <param name="PezhvakMobile">شماره ثبت‌شده در پیام‌رسان پژواک (اجباری)</param>
-/// <param name="PezhvakIsActive">آیا شماره در شبکه پژواک فعال است؟ (اجباری)</param>
+/// <param name="PezhvakMobile">شماره ثبت‌شده در پیام‌رسان پژواک (اختیاری)</param>
+/// <param name="PezhvakIsActive">آیا شماره در شبکه پژواک فعال است؟ (اختیاری)</param>
 public sealed record UpdateSupplementaryRequest(
     DateOnly? BirthDate,
     int? ServiceYears,

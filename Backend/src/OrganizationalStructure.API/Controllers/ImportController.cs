@@ -165,6 +165,61 @@ public sealed class ImportController : ApiControllerBase
     }
 
     /// <summary>
+    /// بارگذاری دسته‌جمعی انتساب پرسنل به پست با کد پست و کد پرسنلی.
+    /// </summary>
+    /// <param name="organizationId">شناسه سازمان مقصد</param>
+    /// <param name="file">فایل اکسل .xlsx</param>
+    /// <param name="cancellationToken">توکن لغو</param>
+    [HttpPost("post-assignments")]
+    [Authorize(Policy = AuthorizationPolicies.Employee.AssignPost)]
+    [ProducesResponseType(typeof(ImportPostAssignmentsResultDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ImportPostAssignmentsResultDto>> ImportPostAssignments(
+        [FromForm] Guid organizationId,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        var (validationError, _) = await ValidateImportFileAsync(file, allowCsv: false, cancellationToken);
+        if (validationError is not null)
+        {
+            return validationError;
+        }
+
+        using var stream = file.OpenReadStream();
+        var parseResult = new PostAssignmentsExcelParser().Parse(stream);
+        if (parseResult.IsFailure)
+        {
+            return HandleResult(Result<ImportPostAssignmentsResultDto>.Failure(parseResult.Error!));
+        }
+
+        var result = await _sender.Send(
+            new ImportPostAssignmentsCommand(organizationId, parseResult.Value!),
+            cancellationToken);
+
+        if (result.IsSuccess)
+        {
+            return StatusCode(StatusCodes.Status201Created, result.Value);
+        }
+
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// دانلود قالب نمونه اکسل انتساب پست به پرسنل (کد پست و کد پرسنلی).
+    /// </summary>
+    [HttpGet("post-assignments/template")]
+    [Authorize(Policy = AuthorizationPolicies.Employee.AssignPost)]
+    [ProducesResponseType(typeof(byte[]), StatusCodes.Status200OK)]
+    public ActionResult GetPostAssignmentsTemplate()
+    {
+        return File(
+            PostAssignmentsExcelParser.BuildTemplate(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "قالب-انتساب-پست-پرسنل.xlsx");
+    }
+
+    /// <summary>
     /// بارگذاری فایل پرسنل در جدول واسط (بازبینی قبل از ثبت نهایی).
     /// </summary>
     /// <param name="organizationId">شناسه سازمان مقصد</param>

@@ -79,7 +79,7 @@ export function createEmployee(input: {
   firstName: string;
   lastName: string;
   nationalCode: string;
-  mobile: string;
+  mobile?: string | null;
   birthDate?: string | null;
   serviceYears?: number | null;
   serviceMonths?: number | null;
@@ -100,7 +100,7 @@ export function updateEmployee(
     firstName: string;
     lastName: string;
     nationalCode: string;
-    mobile: string;
+    mobile?: string | null;
   },
 ): Promise<void> {
   return apiFetch<void>(`/api/v1/employees/${id}`, {

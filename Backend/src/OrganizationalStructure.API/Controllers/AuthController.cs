@@ -257,7 +257,7 @@ public sealed class AuthController : ApiControllerBase
         }
 
         var now = _clock.UtcNow;
-        var minutes = _options.SessionMinutes <= 0 ? 30 : _options.SessionMinutes;
+        var minutes = _options.SessionMinutes <= 0 ? 480 : _options.SessionMinutes;
         var sessionId = Guid.NewGuid().ToString("N");
 
         await _sessions.SaveAsync(new BffSession

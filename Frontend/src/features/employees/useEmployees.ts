@@ -84,7 +84,7 @@ export function useUpdateEmployee(id: string) {
       firstName: string;
       lastName: string;
       nationalCode: string;
-      mobile: string;
+      mobile?: string | null;
     }) => updateEmployee(id, input),
     onSuccess: () => invalidate(),
   });

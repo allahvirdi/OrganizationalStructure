@@ -238,7 +238,7 @@ function BasicInfoEditor({
       firstName: values.firstName,
       lastName: values.lastName,
       nationalCode: values.nationalCode,
-      mobile: values.mobile,
+      mobile: values.mobile?.trim() ? values.mobile.trim() : null,
     });
   };
 
@@ -249,6 +249,7 @@ function BasicInfoEditor({
       </Typography>
       <Box
         component="form"
+        noValidate
         onSubmit={handleSubmit(onSubmit)}
         sx={{ display: "grid", gap: 2 }}
       >
@@ -344,8 +345,15 @@ function SupplementaryEditor({
         values.serviceMonths === "" || values.serviceMonths === undefined
           ? null
           : Number(values.serviceMonths),
-      pezhvakMobile: values.pezhvakMobile,
-      pezhvakIsActive: values.pezhvakIsActive === "true",
+      pezhvakMobile: values.pezhvakMobile?.trim()
+        ? values.pezhvakMobile.trim()
+        : null,
+      pezhvakIsActive:
+        values.pezhvakIsActive === "true"
+          ? true
+          : values.pezhvakIsActive === "false"
+            ? false
+            : null,
     });
   };
 
@@ -356,6 +364,7 @@ function SupplementaryEditor({
       </Typography>
       <Box
         component="form"
+        noValidate
         onSubmit={handleSubmit(onSubmit)}
         sx={{ display: "grid", gap: 2 }}
       >
@@ -392,14 +401,13 @@ function SupplementaryEditor({
           />
         </Box>
         <TextField
-          label="شماره ثبت شده در پیام رسان پژواک"
+          label="شماره ثبت شده در پیام رسان پژواک (اختیاری)"
           fullWidth
-          required
           error={Boolean(errors.pezhvakMobile)}
           helperText={errors.pezhvakMobile?.message}
           {...register("pezhvakMobile")}
         />
-        <FormControl fullWidth error={Boolean(errors.pezhvakIsActive)} required>
+        <FormControl fullWidth error={Boolean(errors.pezhvakIsActive)}>
           <InputLabel id="pezhvak-active-label">
             فعال بودن شماره در شبکه پژواک
           </InputLabel>

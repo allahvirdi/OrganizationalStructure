@@ -42,10 +42,14 @@ public sealed class CreateEmployeeCommandValidator : AbstractValidator<CreateEmp
             .WithMessage("کد ملی معتبر نیست.");
 
         RuleFor(x => x.Mobile)
-            .NotEmpty()
-            .WithMessage("شماره همراه الزامی است.")
             .Matches("^09[0-9]{9}$")
-            .WithMessage("شماره همراه باید فرمت ایرانی معتبر داشته باشد (مانند 09121234567).");
+            .WithMessage("شماره همراه باید فرمت ایرانی معتبر داشته باشد (مانند 09121234567).")
+            .When(x => !string.IsNullOrWhiteSpace(x.Mobile));
+
+        RuleFor(x => x.PezhvakMobile)
+            .Matches("^09[0-9]{9}$")
+            .WithMessage("شماره پژواک باید فرمت موبایل ایرانی معتبر داشته باشد (مانند 09191234567).")
+            .When(x => !string.IsNullOrWhiteSpace(x.PezhvakMobile));
 
         RuleFor(x => x.ServiceYears)
             .GreaterThanOrEqualTo(0)

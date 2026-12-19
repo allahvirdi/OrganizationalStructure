@@ -20,10 +20,35 @@ function isValidIranianNationalCode(value: string): boolean {
   return checkDigit === expected;
 }
 
+const optionalIranianMobileSchema = z
+  .string()
+  .optional()
+  .or(z.literal(""))
+  .refine(
+    (value) => !value || value.trim() === "" || /^09[0-9]{9}$/.test(value.trim()),
+    "شماره همراه باید فرمت ایرانی معتبر داشته باشد (مانند 09121234567).",
+  );
+
+const optionalJalaliIsoSchema = z
+  .string()
+  .optional()
+  .or(z.literal(""))
+  .refine(
+    (value) => {
+      const iso = (value ?? "").trim();
+      if (iso === "") {
+        return true;
+      }
+      const jalali = isoToJalali(iso);
+      return jalali !== null && isValidJalali(jalali);
+    },
+    "تاریخ تولد معتبر نیست.",
+  );
+
 /**
- * اعتبارسنجی فرم پرسنل (همسو با Backend: سازمان اجباری، کد ۸ رقمی، چک‌سام کد ملی، موبایل ایرانی اجباری).
+ * اعتبارسنجی فرم پرسنل (همسو با Backend: سازمان اجباری، کد ۸ رقمی، چک‌سام کد ملی، فیلدهای تکمیلی اختیاری).
  */
-export const employeeSchema = z.object({
+export const employeeBaseSchema = z.object({
   organizationId: z
     .string()
     .min(1, "انتخاب سازمان الزامی است."),
@@ -42,18 +67,42 @@ export const employeeSchema = z.object({
     .string()
     .min(1, "کد ملی الزامی است.")
     .refine(isValidIranianNationalCode, "کد ملی معتبر نیست."),
-  mobile: z
+  mobile: optionalIranianMobileSchema,
+  birthDate: optionalJalaliIsoSchema,
+  serviceYears: z
     .string()
-    .min(1, "شماره همراه الزامی است.")
-    .regex(/^09[0-9]{9}$/, "شماره همراه باید فرمت ایرانی معتبر داشته باشد (مانند 09121234567)."),
+    .regex(/^\d{1,3}$/, "سال سابقه باید عدد نامنفی باشد.")
+    .optional()
+    .or(z.literal("")),
+  serviceMonths: z
+    .string()
+    .regex(/^(?:[0-9]|1[01])$/, "ماه سابقه باید بین ۰ تا ۱۱ باشد.")
+    .optional()
+    .or(z.literal("")),
+  pezhvakMobile: z
+    .string()
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => !value || value.trim() === "" || /^09[0-9]{9}$/.test(value.trim()),
+      "شماره پژواک باید فرمت موبایل ایرانی معتبر داشته باشد (مانند 09191234567).",
+    ),
 });
+
+export const employeeSchema = employeeBaseSchema.refine(
+  (v) => (v.serviceYears || "") === "" === ((v.serviceMonths || "") === ""),
+  {
+    message: "سال و ماه سابقه باید با هم وارد شوند.",
+    path: ["serviceMonths"],
+  },
+);
 
 export type EmployeeForm = z.infer<typeof employeeSchema>;
 
 /**
  * اعتبارسنجی ویرایش اطلاعات پایه پرسنل (بدون سازمان و کد پرسنلی).
  */
-export const updateEmployeeBasicSchema = employeeSchema.pick({
+export const updateEmployeeBasicSchema = employeeBaseSchema.pick({
   firstName: true,
   lastName: true,
   nationalCode: true,
@@ -68,11 +117,11 @@ export type EmployeeBasicForm = z.infer<typeof updateEmployeeBasicSchema>;
  * @remarks
  * - birthDate: خروجی دیت‌پیکر جلالی همیشه ISO میلادی است؛ خالی مجاز است.
  * - سال و ماه سابقه فقط با هم وارد می‌شوند (هر دو یا هیچ‌کدام).
- * - شماره پژواک و وضعیت فعال بودن آن اجباری‌اند (ADR-013).
+ * - شماره پژواک و وضعیت فعال بودن آن اختیاری هستند.
  */
 export const supplementarySchema = z
   .object({
-    birthDate: z.string().optional().or(z.literal("")),
+    birthDate: optionalJalaliIsoSchema,
     serviceYears: z
       .string()
       .regex(/^\d{1,3}$/, "سال سابقه باید عدد نامنفی باشد.")
@@ -85,39 +134,19 @@ export const supplementarySchema = z
       .or(z.literal("")),
     pezhvakMobile: z
       .string()
-      .min(1, "شماره ثبت شده در پیام رسان پژواک الزامی است.")
-      .regex(
-        /^09[0-9]{9}$/,
+      .optional()
+      .or(z.literal(""))
+      .refine(
+        (value) => !value || value.trim() === "" || /^09[0-9]{9}$/.test(value.trim()),
         "شماره پژواک باید فرمت موبایل ایرانی معتبر داشته باشد (مانند 09191234567).",
       ),
-    pezhvakIsActive: z.string(),
+    pezhvakIsActive: z.string().optional().or(z.literal("")),
   })
   .refine(
     (v) => (v.serviceYears || "") === "" === ((v.serviceMonths || "") === ""),
     {
       message: "سال و ماه سابقه باید با هم وارد شوند.",
       path: ["serviceMonths"],
-    },
-  )
-  .refine(
-    (v) => {
-      const iso = (v.birthDate ?? "").trim();
-      if (iso === "") {
-        return true;
-      }
-      const jalali = isoToJalali(iso);
-      return jalali !== null && isValidJalali(jalali);
-    },
-    {
-      message: "تاریخ تولد معتبر نیست.",
-      path: ["birthDate"],
-    },
-  )
-  .refine(
-    (v) => v.pezhvakIsActive === "true" || v.pezhvakIsActive === "false",
-    {
-      message: "وضعیت فعال بودن شماره در شبکه پژواک الزامی است.",
-      path: ["pezhvakIsActive"],
     },
   );
 

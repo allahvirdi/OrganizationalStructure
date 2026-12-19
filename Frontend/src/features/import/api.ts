@@ -275,3 +275,46 @@ export function rejectStagingBatch(input: {
     },
   );
 }
+
+/** نتیجه موفق بارگذاری دسته‌جمعی انتساب پست به پرسنل. */
+export interface ImportPostAssignmentsResult {
+  organizationId: string;
+  importedCount: number;
+}
+
+/** آدرس دانلود قالب نمونه اکسل انتساب پست و پرسنل. */
+export const POST_ASSIGNMENTS_TEMPLATE_URL =
+  "/api/v1/import/post-assignments/template";
+
+/**
+ * بارگذاری دسته‌جمعی انتساب پرسنل به پست با کد پست و کد پرسنلی.
+ */
+export async function importPostAssignments(input: {
+  organizationId: string;
+  file: File;
+}): Promise<ImportPostAssignmentsResult> {
+  const formData = new FormData();
+  formData.append("organizationId", input.organizationId);
+  formData.append("file", input.file);
+
+  const response = await fetch("/api/v1/import/post-assignments", {
+    method: "POST",
+    credentials: "include",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    let detail = "خطایی رخ داده است.";
+    let title: string | undefined;
+    try {
+      const payload = await response.json();
+      detail = payload.detail ?? payload.title ?? detail;
+      title = payload.title;
+    } catch {
+      // پاسخ JSON نبود
+    }
+    throw new ApiError(response.status, title, detail);
+  }
+
+  return response.json() as Promise<ImportPostAssignmentsResult>;
+}
