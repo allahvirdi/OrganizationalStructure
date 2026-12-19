@@ -136,3 +136,45 @@ curl -fsS http://<host>:<port>/health
 - [ ] وارسی `/health` و پاسخ صحیح هدرهای امنیتی
 - [ ] اطمینان از پیکربندی پشتیبان‌گیری دیتابیس
 - [ ] ثبت تغییرات در `Docs/05_ChangeLog.md`
+
+
+---
+
+## بروزرسانی آفلاین روی سرور اصلی (`sakhtar`)
+
+اطلاعات تأییدشده سرور:
+- **کاربر / هاست:** `rasam@sakhtar`
+- **مسیر `docker-compose.yml`:** `/home/rasam/deploy/sakhtar`
+- **فایل compose:** `/home/rasam/deploy/sakhtar/docker-compose.yml`
+- **ایمیج سرویس بک‌اند:** `orgstructure-backend:offline` (کانتینر: `orgstructure-backend`)
+- **ایمیج سرویس فرانت‌اند:** `orgstructure-frontend:offline` (کانتینر: `orgstructure-frontend`)
+
+> نیازی به `docker tag` به `:latest` نیست؛ `docker-compose.yml` سرور مستقیماً از تگ `:offline` استفاده می‌کند.
+
+### مراحل استاندارد بروزرسانی
+
+۱. انتقال فایل `sakhtar-update.tar` به مسیر `/tmp/sakhtar-update.tar` روی سرور (مثلاً با WinSCP).
+
+۲. اجرای دستورات زیر روی سرور:
+
+```bash
+# بارگذاری ایمیج‌های جدید (تگ :offline به‌صورت خودکار جایگزین می‌شود)
+sudo docker load -i /tmp/sakhtar-update.tar
+
+# رفتن به مسیر دقیق docker-compose سرور
+cd /home/rasam/deploy/sakhtar
+
+# بازسازی کانتینرها با ایمیج‌های جدید
+sudo docker compose up -d --force-recreate orgstructure-backend orgstructure-frontend
+
+# بررسی وضعیت و سلامت کانتینرها
+sudo docker ps -a --filter "name=orgstructure" --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
+
+# بررسی سریع پاسخ سرویس‌ها
+curl -s -o /dev/null -w "frontend=%{http_code}\n" http://127.0.0.1:6300/
+curl -s -o /dev/null -w "backend_me=%{http_code}\n" http://127.0.0.1:5197/api/v1/auth/me
+
+# در صورت بروز خطای 502 Bad Gateway در nginx (به‌دلیل کش IP قبلی کانتینر)
+sudo nginx -t && sudo systemctl reload nginx
+```
+*(اگر nginx به‌صورت کانتینر داکر اجرا می‌شود، به‌جای `systemctl reload nginx` از `sudo docker restart <نام-کانتینر-nginx>` استفاده کنید.)*
