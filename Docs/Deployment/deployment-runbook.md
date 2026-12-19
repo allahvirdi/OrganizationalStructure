@@ -146,10 +146,12 @@ curl -fsS http://<host>:<port>/health
 - **کاربر / هاست:** `rasam@sakhtar`
 - **مسیر `docker-compose.yml`:** `/home/rasam/deploy/sakhtar`
 - **فایل compose:** `/home/rasam/deploy/sakhtar/docker-compose.yml`
-- **ایمیج سرویس بک‌اند:** `orgstructure-backend:offline` (کانتینر: `orgstructure-backend`)
-- **ایمیج سرویس فرانت‌اند:** `orgstructure-frontend:offline` (کانتینر: `orgstructure-frontend`)
+- **ایمیج سرویس بک‌اند:** `orgstructure-backend:offline` (کانتینر: `orgstructure-backend` — پورت داخلی `5197`)
+- **ایمیج سرویس فرانت‌اند:** `orgstructure-frontend:offline` (کانتینر: `orgstructure-frontend` — پورت داخلی `6300`)
+- **پروکسی Nginx:** کانتینر `orgstructure-proxy` (`nginx:alpine` — پورت میزبان `80`)
 
 > نیازی به `docker tag` به `:latest` نیست؛ `docker-compose.yml` سرور مستقیماً از تگ `:offline` استفاده می‌کند.
+> پورت‌های `5197` و `6300` فقط درون شبکه داکر باز هستند (روی host پابلیش نشده‌اند) و دسترسی از طریق `orgstructure-proxy` روی پورت `80` انجام می‌شود.
 
 ### مراحل استاندارد بروزرسانی
 
@@ -167,14 +169,13 @@ cd /home/rasam/deploy/sakhtar
 # بازسازی کانتینرها با ایمیج‌های جدید
 sudo docker compose up -d --force-recreate orgstructure-backend orgstructure-frontend
 
+# ری‌استارت پروکسی nginx برای تازه‌سازی IP داخلی کانتینرها (جلوگیری از 502 Bad Gateway)
+sudo docker restart orgstructure-proxy
+
 # بررسی وضعیت و سلامت کانتینرها
 sudo docker ps -a --filter "name=orgstructure" --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
 
-# بررسی سریع پاسخ سرویس‌ها
-curl -s -o /dev/null -w "frontend=%{http_code}\n" http://127.0.0.1:6300/
-curl -s -o /dev/null -w "backend_me=%{http_code}\n" http://127.0.0.1:5197/api/v1/auth/me
-
-# در صورت بروز خطای 502 Bad Gateway در nginx (به‌دلیل کش IP قبلی کانتینر)
-sudo nginx -t && sudo systemctl reload nginx
+# بررسی سریع پاسخ از طریق nginx (پورت 80)
+curl -s -o /dev/null -w "frontend=%{http_code}\n" http://127.0.0.1/
+curl -s -o /dev/null -w "backend_me=%{http_code}\n" http://127.0.0.1/api/v1/auth/me
 ```
-*(اگر nginx به‌صورت کانتینر داکر اجرا می‌شود، به‌جای `systemctl reload nginx` از `sudo docker restart <نام-کانتینر-nginx>` استفاده کنید.)*
