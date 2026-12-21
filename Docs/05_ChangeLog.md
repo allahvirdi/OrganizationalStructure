@@ -24,6 +24,14 @@
 
 ---
 
+## [2026-12-21] - v1.1.1 — Enriched User Post/Department Title & Persian-Only Role Standard
+### Added
+- افزودن فیلدهای اختیاری `UserPostTitle` و `UserDepartmentTitle` به `DeputyInfoByNationalCodeDto` در `GetDeputyByNationalCodeQuery.cs` (کامیت `6f97a8b`) برای تأمین خودکار نام کارشناسی یا اداره کاربر در سامانه برنامه عملیاتی.
+- ثبت قانون استفاده پیش‌فرض از داکر لوکال پیش از دیپلوی سرور اصلی در `GEMINI.md`.
+
+### Changed
+- هم‌راستاسازی استاندارد نمایش **تمام‌فارسی نقش‌های کاربری** (بدون کلمات انگلیسی) میان سامانه‌های ساختار سازمانی، برنامه عملیاتی و بک‌آفیس دیدبان امین.
+
 ## [2026-12-19] - v1.1.0 — SystemAdmin Releases Page & Enhanced Shared Post Deduplication
 ### Added
 - صفحه «نگارش‌ها» (`/releases`) همراه با `Frontend/src/config/releases.ts` و آیتم منوی `systemAdminOnly` مخصوص نقش **`SystemAdmin`**.
