@@ -14,12 +14,16 @@ namespace OrganizationalStructure.Application.Employees.GetDeputyByNationalCode;
 /// <param name="DeputyNationalCode">کد ملی معاون</param>
 /// <param name="DeputyPostId">شناسه یکتای پست معاونت</param>
 /// <param name="DisplayText">متن کامل نمایشی ترکیبی نام و سمت</param>
+/// <param name="UserPostTitle">عنوان پست سازمانی فعلی کاربر (کارشناسی / سمت)</param>
+/// <param name="UserDepartmentTitle">نام اداره یا واحد سازمانی مستقیم کاربر</param>
 public sealed record DeputyInfoByNationalCodeDto(
     string DeputyName,
     string DeputyPostTitle,
     string? DeputyNationalCode,
     Guid? DeputyPostId,
-    string DisplayText);
+    string DisplayText,
+    string? UserPostTitle = null,
+    string? UserDepartmentTitle = null);
 
 /// <summary>
 /// پرس‌وجوی استعلام معاونت متولی کارشناس بر اساس کد ملی در سلسله‌مراتب ساختار سازمانی.
@@ -81,6 +85,15 @@ public sealed class GetDeputyByNationalCodeQueryHandler
 
         if (userPost != null)
         {
+            var userPostTitle = userPost.Title;
+            string? userDepartmentTitle = null;
+
+            // اگر خود پست کاربر اداره/مدیریت/دفتر است، همان را به عنوان واحد مستقیم برگردان
+            if (userPost.Title.Contains("اداره") || userPost.Title.Contains("مدیریت") || userPost.Title.Contains("دفتر"))
+            {
+                userDepartmentTitle = userPost.Title;
+            }
+
             // الف) اگر خود پست کارشناس، پست معاونت است
             if (userPost.Title.Contains("معاون"))
             {
@@ -90,7 +103,9 @@ public sealed class GetDeputyByNationalCodeQueryHandler
                     DeputyPostTitle: userPost.Title,
                     DeputyNationalCode: employee.NationalCode,
                     DeputyPostId: userPost.Id,
-                    DisplayText: $"{selfName} ({userPost.Title})"));
+                    DisplayText: $"{selfName} ({userPost.Title})",
+                    UserPostTitle: userPostTitle,
+                    UserDepartmentTitle: userDepartmentTitle ?? userPostTitle));
             }
 
             // ب) پیمایش درخت پست‌ها به سمت بالا تا رسیدن به پست معاونت یا والد مستقیم
@@ -104,6 +119,12 @@ public sealed class GetDeputyByNationalCodeQueryHandler
                     .FirstOrDefaultAsync(p => p.Id == currentPost.ParentId && p.IsActive && !p.IsDeleted, cancellationToken);
 
                 if (parent == null) break;
+
+                if (userDepartmentTitle == null &&
+                    (parent.Title.Contains("اداره") || parent.Title.Contains("مدیریت") || parent.Title.Contains("دفتر") || parent.Title.Contains("کارشناسی")))
+                {
+                    userDepartmentTitle = parent.Title;
+                }
 
                 deputyPost = parent;
                 if (parent.Title.Contains("معاون"))
@@ -135,7 +156,9 @@ public sealed class GetDeputyByNationalCodeQueryHandler
                         DeputyPostTitle: deputyPost.Title,
                         DeputyNationalCode: deputyEmp.NationalCode,
                         DeputyPostId: deputyPost.Id,
-                        DisplayText: $"{fullName} ({deputyPost.Title})"));
+                        DisplayText: $"{fullName} ({deputyPost.Title})",
+                        UserPostTitle: userPostTitle,
+                        UserDepartmentTitle: userDepartmentTitle ?? userPostTitle));
                 }
 
                 return Result<DeputyInfoByNationalCodeDto>.Success(new DeputyInfoByNationalCodeDto(
@@ -143,7 +166,9 @@ public sealed class GetDeputyByNationalCodeQueryHandler
                     DeputyPostTitle: deputyPost.Title,
                     DeputyNationalCode: null,
                     DeputyPostId: deputyPost.Id,
-                    DisplayText: $"معاونت مربوطه ({deputyPost.Title})"));
+                    DisplayText: $"معاونت مربوطه ({deputyPost.Title})",
+                    UserPostTitle: userPostTitle,
+                    UserDepartmentTitle: userDepartmentTitle ?? userPostTitle));
             }
         }
 

@@ -1,5 +1,10 @@
-# OrganizationalStructure — Server Deployment Reference
+# OrganizationalStructure — Environment & Deployment Reference
 
+## Testing vs Production Rule
+- **Default for testing:** Always run/update `Enterprise-IAM-V2`, `OrganizationalStructure`, SQL Server (`enterprise-iam-db`), and `OperationalPlan` on **local Docker** first (`localhost:6300` / `localhost:5197`, `localhost:5173` / `localhost:5281`, `localhost:15050` / `localhost:5000`, DB `localhost,14330`).
+- **Only build/export offline `.tar` bundles and production server commands when the user explicitly says «دیپلوی سرور اصلی».**
+
+## Production Server Deployment (`rasam@sakhtar`)
 When providing offline update commands for the production server (`rasam@sakhtar`):
 
 - **Compose directory:** `/home/rasam/deploy/sakhtar`
