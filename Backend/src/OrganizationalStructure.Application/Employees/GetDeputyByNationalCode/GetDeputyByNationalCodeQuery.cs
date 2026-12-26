@@ -7,6 +7,21 @@ using OrganizationalStructure.Domain.Entities;
 namespace OrganizationalStructure.Application.Employees.GetDeputyByNationalCode;
 
 /// <summary>
+/// مشخصات یک معاونت / واحد هم‌تراز تحت مدیریت یا متبوع کاربر.
+/// </summary>
+/// <param name="DeputyPostId">شناسه پست معاونت یا واحد مستقل زیرمجموعه رئیس</param>
+/// <param name="DeputyPostTitle">عنوان پست معاونت یا واحد</param>
+/// <param name="DeputyName">نام متصدی (در صورت انتساب)</param>
+/// <param name="DisplayText">متن نمایشی ترکیبی</param>
+/// <param name="IsPrimary">آیا انتساب اصلی کاربر است؟</param>
+public sealed record ManagedDeputyDto(
+    Guid DeputyPostId,
+    string DeputyPostTitle,
+    string DeputyName,
+    string DisplayText,
+    bool IsPrimary = false);
+
+/// <summary>
 /// مدل خروجی مشخصات معاونت متولی و بررسی‌کننده استعلام‌شده از ساختار سازمانی.
 /// </summary>
 /// <param name="DeputyName">نام و نام خانوادگی معاون</param>
@@ -16,6 +31,7 @@ namespace OrganizationalStructure.Application.Employees.GetDeputyByNationalCode;
 /// <param name="DisplayText">متن کامل نمایشی ترکیبی نام و سمت</param>
 /// <param name="UserPostTitle">عنوان پست سازمانی فعلی کاربر (کارشناسی / سمت)</param>
 /// <param name="UserDepartmentTitle">نام اداره یا واحد سازمانی مستقیم کاربر</param>
+/// <param name="ManagedDeputies">فهرست تمامی معاونت‌ها / واحدهای هم‌ترازی که کاربر متصدی یا عضو آن‌ها است</param>
 public sealed record DeputyInfoByNationalCodeDto(
     string DeputyName,
     string DeputyPostTitle,
@@ -23,7 +39,122 @@ public sealed record DeputyInfoByNationalCodeDto(
     Guid? DeputyPostId,
     string DisplayText,
     string? UserPostTitle = null,
-    string? UserDepartmentTitle = null);
+    string? UserDepartmentTitle = null,
+    IReadOnlyList<ManagedDeputyDto>? ManagedDeputies = null);
+
+/// <summary>
+/// مدل خروجی فهرست معاونت‌ها و واحدهای مستقل زیرمجموعه مستقیم رئیس مرکز.
+/// </summary>
+public sealed record OrgDeputyUnitDto(
+    Guid Id,
+    string Code,
+    string Title,
+    Guid? ParentId,
+    string? HeadName);
+
+/// <summary>
+/// پرس‌وجوی دریافت لیست تمامی معاونت‌ها و واحدهای مستقل مستقیم زیرمجموعه ریشه ساختار سازمانی.
+/// </summary>
+public sealed record GetDeputiesListQuery : IRequest<Result<IReadOnlyList<OrgDeputyUnitDto>>>;
+
+/// <summary>
+/// پردازش‌گر پرس‌وجوی فهرست معاونت‌ها و واحدهای مستقل ساختار سازمانی.
+/// </summary>
+public sealed class GetDeputiesListQueryHandler
+    : IRequestHandler<GetDeputiesListQuery, Result<IReadOnlyList<OrgDeputyUnitDto>>>
+{
+    private readonly IAppDbContext _db;
+
+    /// <summary>
+    /// مقداردهی اولیه پردازش‌گر.
+    /// </summary>
+    public GetDeputiesListQueryHandler(IAppDbContext db)
+    {
+        _db = db;
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<OrgDeputyUnitDto>>> Handle(
+        GetDeputiesListQuery request,
+        CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var activePosts = await _db.Posts
+            .AsNoTracking()
+            .Where(p => p.IsActive && !p.IsDeleted)
+            .OrderBy(p => p.Code)
+            .ToListAsync(cancellationToken);
+
+        var rootIds = activePosts
+            .Where(p => p.ParentId == null)
+            .Select(p => p.Id)
+            .ToHashSet();
+
+        // واحدهای سطح اول زیرمجموعه ریشه (شامل معاونت‌ها، مدیر حوزه ریاست، مسئول حفاظت کارکنان و ...)
+        var topLevelPosts = activePosts
+            .Where(p => p.ParentId.HasValue && rootIds.Contains(p.ParentId.Value))
+            .OrderBy(p => p.Code)
+            .ToList();
+
+        if (topLevelPosts.Count == 0)
+        {
+            topLevelPosts = activePosts
+                .Where(p => p.Title.Contains("معاون") || p.Title.Contains("مدیر حوزه"))
+                .OrderBy(p => p.Code)
+                .ToList();
+        }
+
+        var postIds = topLevelPosts.Select(p => p.Id).ToHashSet();
+        var headNameByPost = new Dictionary<Guid, string>();
+
+        try
+        {
+            var assignments = await _db.Assignments
+                .AsNoTracking()
+                .Where(a => postIds.Contains(a.PostId) && !a.IsDeleted && (a.ToDate == null || a.ToDate >= today))
+                .OrderByDescending(a => a.IsPrimary)
+                .Select(a => new { a.PostId, a.EmployeeId })
+                .ToListAsync(cancellationToken);
+
+            var empIds = assignments.Select(a => a.EmployeeId).Distinct().ToList();
+            if (empIds.Count > 0)
+            {
+                var employees = await _db.Employees
+                    .AsNoTracking()
+                    .Where(e => empIds.Contains(e.Id) && e.IsActive && !e.IsDeleted)
+                    .ToListAsync(cancellationToken);
+
+                var empLookup = employees.ToDictionary(e => e.Id);
+                foreach (var a in assignments)
+                {
+                    if (!headNameByPost.ContainsKey(a.PostId) && empLookup.TryGetValue(a.EmployeeId, out var emp))
+                    {
+                        var full = $"{emp.FirstName} {emp.LastName}".Trim();
+                        if (!string.IsNullOrWhiteSpace(full))
+                        {
+                            headNameByPost[a.PostId] = full;
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // در صورت خطای رمزگشایی نام متصدی، لیست پست‌ها بدون نام متصدی برگردانده می‌شود
+        }
+
+        var list = topLevelPosts
+            .Select(p => new OrgDeputyUnitDto(
+                p.Id,
+                p.Code,
+                p.Title,
+                p.ParentId,
+                headNameByPost.TryGetValue(p.Id, out var head) ? head : null))
+            .ToList();
+
+        return Result<IReadOnlyList<OrgDeputyUnitDto>>.Success(list);
+    }
+}
 
 /// <summary>
 /// پرس‌وجوی استعلام معاونت متولی کارشناس بر اساس کد ملی در سلسله‌مراتب ساختار سازمانی.
@@ -47,6 +178,16 @@ public sealed class GetDeputyByNationalCodeQueryHandler
         _db = db;
     }
 
+    private static bool IsDeputyOrTopLevelUnit(Post post, HashSet<Guid> rootIds)
+    {
+        if (post.ParentId.HasValue && rootIds.Contains(post.ParentId.Value))
+        {
+            return true;
+        }
+
+        return post.Title.Contains("معاون") || post.Title.Contains("مدیر حوزه");
+    }
+
     /// <inheritdoc />
     public async Task<Result<DeputyInfoByNationalCodeDto>> Handle(
         GetDeputyByNationalCodeQuery request,
@@ -61,183 +202,196 @@ public sealed class GetDeputyByNationalCodeQueryHandler
         var nc = request.NationalCode.Trim();
 
         // ۱. جستجوی پرسنل بر مبنای کد ملی (با Decryption خودکار ValueConverter)
-        var employee = await _db.Employees
-            .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.NationalCode == nc && e.IsActive && !e.IsDeleted, cancellationToken);
+        Employee? employee = null;
+        try
+        {
+            employee = await _db.Employees
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.NationalCode == nc && e.IsActive && !e.IsDeleted, cancellationToken);
+        }
+        catch
+        {
+            return Result<DeputyInfoByNationalCodeDto>.Failure(
+                new Error("Deputy.LookupError", "امکان رمزگشایی یا استعلام اطلاعات پرسنل از ساختار سازمانی وجود ندارد.", ErrorType.NotFound));
+        }
 
         if (employee == null)
         {
-            return await GetFallbackDeputyAsync(cancellationToken);
+            // هرگز شخص تصادفی/فالبک دیگری به جای کاربر برگردانده نمی‌شود
+            return Result<DeputyInfoByNationalCodeDto>.Failure(
+                new Error("Deputy.NotFound", "اطلاعات معاونت متولی در سامانه ساختار سازمانی یافت نشد.", ErrorType.NotFound));
         }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        // ۲. واکشی انتساب فعال پرسنل به پست سازمانی
-        var userPost = await _db.Assignments
+        // ۲. واکشی همه پست‌های فعال برای پیمایش دقیق و سریع بدون کوئری‌های تکراری
+        var activePosts = await _db.Posts
+            .AsNoTracking()
+            .Where(p => p.IsActive && !p.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        var postById = activePosts.ToDictionary(p => p.Id);
+        var rootIds = activePosts
+            .Where(p => p.ParentId == null)
+            .Select(p => p.Id)
+            .ToHashSet();
+
+        // ۳. واکشی تمامی انتساب‌های فعال پرسنل (برای پشتیبانی از تصدی هم‌زمان دو معاونت / واحد)
+        var userAssignments = await _db.Assignments
             .AsNoTracking()
             .Where(a => a.EmployeeId == employee.Id && !a.IsDeleted && (a.ToDate == null || a.ToDate >= today))
             .OrderByDescending(a => a.IsPrimary)
-            .Join(_db.Posts.Where(p => p.IsActive && !p.IsDeleted),
-                a => a.PostId,
-                p => p.Id,
-                (a, p) => p)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Select(a => new { a.PostId, a.IsPrimary })
+            .ToListAsync(cancellationToken);
 
-        if (userPost != null)
+        var selfName = $"{employee.FirstName} {employee.LastName}".Trim();
+        var managedDeputies = new List<ManagedDeputyDto>();
+        var seenDeputyIds = new HashSet<Guid>();
+
+        string? primaryUserPostTitle = null;
+        string? primaryUserDeptTitle = null;
+        Post? primaryDeputyPost = null;
+        bool primaryIsSelf = false;
+
+        foreach (var assignment in userAssignments)
         {
-            var userPostTitle = userPost.Title;
-            string? userDepartmentTitle = null;
-
-            // اگر خود پست کاربر اداره/مدیریت/دفتر است، همان را به عنوان واحد مستقیم برگردان
-            if (userPost.Title.Contains("اداره") || userPost.Title.Contains("مدیریت") || userPost.Title.Contains("دفتر"))
+            if (!postById.TryGetValue(assignment.PostId, out var userPost))
             {
-                userDepartmentTitle = userPost.Title;
+                continue;
             }
 
-            // الف) اگر خود پست کارشناس، پست معاونت است
-            if (userPost.Title.Contains("معاون"))
+            string? localDeptTitle = null;
+            if (userPost.Title.Contains("اداره") || userPost.Title.Contains("مدیریت") || userPost.Title.Contains("دفتر") || userPost.Title.Contains("حوزه"))
             {
-                var selfName = $"{employee.FirstName} {employee.LastName}".Trim();
-                return Result<DeputyInfoByNationalCodeDto>.Success(new DeputyInfoByNationalCodeDto(
-                    DeputyName: selfName,
-                    DeputyPostTitle: userPost.Title,
-                    DeputyNationalCode: employee.NationalCode,
-                    DeputyPostId: userPost.Id,
-                    DisplayText: $"{selfName} ({userPost.Title})",
-                    UserPostTitle: userPostTitle,
-                    UserDepartmentTitle: userDepartmentTitle ?? userPostTitle));
+                localDeptTitle = userPost.Title;
             }
 
-            // ب) پیمایش درخت پست‌ها به سمت بالا تا رسیدن به پست معاونت یا والد مستقیم
-            var currentPost = userPost;
-            Post? deputyPost = null;
+            Post? resolvedDeputy = null;
+            bool isSelfDeputy = false;
 
-            while (currentPost?.ParentId != null)
+            if (IsDeputyOrTopLevelUnit(userPost, rootIds))
             {
-                var parent = await _db.Posts
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(p => p.Id == currentPost.ParentId && p.IsActive && !p.IsDeleted, cancellationToken);
+                resolvedDeputy = userPost;
+                isSelfDeputy = true;
+            }
+            else
+            {
+                // پیمایش درخت پست‌ها به سمت بالا تا اولین واحد سطح اول زیرمجموعه ریشه (مثل «معاون» یا «مدیر حوزه ریاست»)
+                var currentPost = userPost;
+                var visited = new HashSet<Guid> { currentPost.Id };
 
-                if (parent == null) break;
-
-                if (userDepartmentTitle == null &&
-                    (parent.Title.Contains("اداره") || parent.Title.Contains("مدیریت") || parent.Title.Contains("دفتر") || parent.Title.Contains("کارشناسی")))
+                while (currentPost.ParentId.HasValue && postById.TryGetValue(currentPost.ParentId.Value, out var parent))
                 {
-                    userDepartmentTitle = parent.Title;
-                }
+                    if (!visited.Add(parent.Id))
+                    {
+                        break;
+                    }
 
-                deputyPost = parent;
-                if (parent.Title.Contains("معاون"))
-                {
-                    break;
-                }
+                    if (localDeptTitle == null &&
+                        (parent.Title.Contains("اداره") || parent.Title.Contains("مدیریت") || parent.Title.Contains("دفتر") || parent.Title.Contains("کارشناسی") || parent.Title.Contains("حوزه")))
+                    {
+                        localDeptTitle = parent.Title;
+                    }
 
-                currentPost = parent;
+                    // اگر والد، خود ریشه (رئیس مرکز حراست) باشد، واحد مستقیم فعلی به عنوان متولی انتخاب می‌شود
+                    if (parent.ParentId == null)
+                    {
+                        resolvedDeputy ??= currentPost;
+                        break;
+                    }
+
+                    resolvedDeputy = parent;
+                    if (IsDeputyOrTopLevelUnit(parent, rootIds))
+                    {
+                        break;
+                    }
+
+                    currentPost = parent;
+                }
             }
 
-            if (deputyPost != null)
+            if (primaryUserPostTitle == null)
             {
-                // استعلام پرسنل منتسب به این پست معاونت
-                var deputyEmp = await _db.Assignments
-                    .AsNoTracking()
-                    .Where(a => a.PostId == deputyPost.Id && !a.IsDeleted && (a.ToDate == null || a.ToDate >= today))
-                    .OrderByDescending(a => a.IsPrimary)
-                    .Join(_db.Employees.Where(e => e.IsActive && !e.IsDeleted),
-                        a => a.EmployeeId,
-                        e => e.Id,
-                        (a, e) => e)
-                    .FirstOrDefaultAsync(cancellationToken);
+                primaryUserPostTitle = userPost.Title;
+                primaryUserDeptTitle = localDeptTitle ?? userPost.Title;
+                primaryDeputyPost = resolvedDeputy;
+                primaryIsSelf = isSelfDeputy;
+            }
 
-                if (deputyEmp != null)
-                {
-                    var fullName = $"{deputyEmp.FirstName} {deputyEmp.LastName}".Trim();
-                    return Result<DeputyInfoByNationalCodeDto>.Success(new DeputyInfoByNationalCodeDto(
-                        DeputyName: fullName,
-                        DeputyPostTitle: deputyPost.Title,
-                        DeputyNationalCode: deputyEmp.NationalCode,
-                        DeputyPostId: deputyPost.Id,
-                        DisplayText: $"{fullName} ({deputyPost.Title})",
-                        UserPostTitle: userPostTitle,
-                        UserDepartmentTitle: userDepartmentTitle ?? userPostTitle));
-                }
+            if (resolvedDeputy != null && seenDeputyIds.Add(resolvedDeputy.Id))
+            {
+                var headName = isSelfDeputy
+                    ? selfName
+                    : await TryGetPostHeadNameAsync(resolvedDeputy.Id, today, cancellationToken) ?? resolvedDeputy.Title;
 
-                return Result<DeputyInfoByNationalCodeDto>.Success(new DeputyInfoByNationalCodeDto(
-                    DeputyName: "معاونت مربوطه",
-                    DeputyPostTitle: deputyPost.Title,
-                    DeputyNationalCode: null,
-                    DeputyPostId: deputyPost.Id,
-                    DisplayText: $"معاونت مربوطه ({deputyPost.Title})",
-                    UserPostTitle: userPostTitle,
-                    UserDepartmentTitle: userDepartmentTitle ?? userPostTitle));
+                managedDeputies.Add(new ManagedDeputyDto(
+                    DeputyPostId: resolvedDeputy.Id,
+                    DeputyPostTitle: resolvedDeputy.Title,
+                    DeputyName: headName,
+                    DisplayText: resolvedDeputy.Title,
+                    IsPrimary: assignment.IsPrimary || managedDeputies.Count == 0));
             }
         }
 
-        // ۳. در صورت نبود ساختار درختی انتساب، استعلام پست معاونت فعال در همان سازمان
-        var orgDeputyPost = await _db.Posts
-            .AsNoTracking()
-            .Where(p => p.OrganizationId == employee.OrganizationId && p.Title.Contains("معاون") && p.IsActive && !p.IsDeleted)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (orgDeputyPost != null)
+        if (primaryDeputyPost != null)
         {
-            var depEmp = await _db.Assignments
-                .AsNoTracking()
-                .Where(a => a.PostId == orgDeputyPost.Id && !a.IsDeleted && (a.ToDate == null || a.ToDate >= today))
-                .OrderByDescending(a => a.IsPrimary)
-                .Join(_db.Employees.Where(e => e.IsActive && !e.IsDeleted),
-                    a => a.EmployeeId,
-                    e => e.Id,
-                    (a, e) => e)
-                .FirstOrDefaultAsync(cancellationToken);
+            string deputyDisplayPerson;
+            string? deputyNationalCode = null;
 
-            if (depEmp != null)
+            if (primaryIsSelf)
             {
-                var fullName = $"{depEmp.FirstName} {depEmp.LastName}".Trim();
-                return Result<DeputyInfoByNationalCodeDto>.Success(new DeputyInfoByNationalCodeDto(
-                    DeputyName: fullName,
-                    DeputyPostTitle: orgDeputyPost.Title,
-                    DeputyNationalCode: depEmp.NationalCode,
-                    DeputyPostId: orgDeputyPost.Id,
-                    DisplayText: $"{fullName} ({orgDeputyPost.Title})"));
+                deputyDisplayPerson = selfName;
+                deputyNationalCode = employee.NationalCode;
             }
-        }
-
-        return await GetFallbackDeputyAsync(cancellationToken);
-    }
-
-    private async Task<Result<DeputyInfoByNationalCodeDto>> GetFallbackDeputyAsync(CancellationToken cancellationToken)
-    {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var deputyPost = await _db.Posts
-            .AsNoTracking()
-            .Where(p => p.Title.Contains("معاون") && p.IsActive && !p.IsDeleted)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (deputyPost != null)
-        {
-            var depEmp = await _db.Assignments
-                .AsNoTracking()
-                .Where(a => a.PostId == deputyPost.Id && !a.IsDeleted && (a.ToDate == null || a.ToDate >= today))
-                .OrderByDescending(a => a.IsPrimary)
-                .Join(_db.Employees.Where(e => e.IsActive && !e.IsDeleted),
-                    a => a.EmployeeId,
-                    e => e.Id,
-                    (a, e) => e)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (depEmp != null)
+            else
             {
-                var name = $"{depEmp.FirstName} {depEmp.LastName}".Trim();
-                return Result<DeputyInfoByNationalCodeDto>.Success(new DeputyInfoByNationalCodeDto(
-                    DeputyName: name,
-                    DeputyPostTitle: deputyPost.Title,
-                    DeputyNationalCode: depEmp.NationalCode,
-                    DeputyPostId: deputyPost.Id,
-                    DisplayText: $"{name} ({deputyPost.Title})"));
+                var headEmp = await TryGetPostHeadEmployeeAsync(primaryDeputyPost.Id, today, cancellationToken);
+                deputyDisplayPerson = headEmp != null
+                    ? $"{headEmp.FirstName} {headEmp.LastName}".Trim()
+                    : primaryDeputyPost.Title;
+                deputyNationalCode = headEmp?.NationalCode;
             }
+
+            return Result<DeputyInfoByNationalCodeDto>.Success(new DeputyInfoByNationalCodeDto(
+                DeputyName: deputyDisplayPerson,
+                DeputyPostTitle: primaryDeputyPost.Title,
+                DeputyNationalCode: deputyNationalCode,
+                DeputyPostId: primaryDeputyPost.Id,
+                DisplayText: primaryDeputyPost.Title,
+                UserPostTitle: primaryUserPostTitle,
+                UserDepartmentTitle: primaryUserDeptTitle,
+                ManagedDeputies: managedDeputies));
         }
 
         return Result<DeputyInfoByNationalCodeDto>.Failure(
             new Error("Deputy.NotFound", "اطلاعات معاونت متولی در سامانه ساختار سازمانی یافت نشد.", ErrorType.NotFound));
+    }
+
+    private async Task<Employee?> TryGetPostHeadEmployeeAsync(Guid postId, DateOnly today, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _db.Assignments
+                .AsNoTracking()
+                .Where(a => a.PostId == postId && !a.IsDeleted && (a.ToDate == null || a.ToDate >= today))
+                .OrderByDescending(a => a.IsPrimary)
+                .Join(_db.Employees.Where(e => e.IsActive && !e.IsDeleted),
+                    a => a.EmployeeId,
+                    e => e.Id,
+                    (a, e) => e)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private async Task<string?> TryGetPostHeadNameAsync(Guid postId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var emp = await TryGetPostHeadEmployeeAsync(postId, today, cancellationToken);
+        if (emp == null) return null;
+        var full = $"{emp.FirstName} {emp.LastName}".Trim();
+        return string.IsNullOrWhiteSpace(full) ? null : full;
     }
 }

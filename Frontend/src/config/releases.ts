@@ -17,13 +17,41 @@ export interface ReleaseEntry {
 }
 
 /** نسخه فعلی نرم‌افزار (خوانده‌شده از منبع واحد package.json). */
-export const CURRENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.1.0";
+export const CURRENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.2.0";
 
 /**
  * تاریخچه رسمی نگارش‌های سامانه ساختار سازمانی (جدیدترین بالا).
  * با هر تغییر یا انتشار جدید، این فهرست همراه با version در package.json بروزرسانی می‌شود.
  */
 export const RELEASES: ReleaseEntry[] = [
+  {
+    version: "1.2.0",
+    date: "۱۴۰۵/۱۰/۰۵",
+    type: "minor",
+    title: "جستجوی فارسی پرسنل و پست‌ها، نمایش پست‌های هر پرسنل، بهبود معاونت‌یابی و آیکون اختصاصی",
+    changes: [
+      {
+        category: "added",
+        text: "افزودن جستجو بر اساس نام و نام خانوادگی (با نرمال‌سازی فارسی) و نمایش ستون «پست‌های سازمانی» در صفحه پرسنل.",
+      },
+      {
+        category: "changed",
+        text: "ارتقای جستجوی آنی و نرمال‌شده فارسی روی نام و کد پست در صفحه پست‌های سازمانی و نمایش بخش «پرسنل منتسب به این پست» در صفحه جزئیات پست.",
+      },
+      {
+        category: "added",
+        text: "افزودن اندپوینت زنده GET /api/v1/posts/deputies و پشتیبانی از تصدی چند معاونت (ManagedDeputies) برای سامانه برنامه عملیاتی.",
+      },
+      {
+        category: "fixed",
+        text: "اصلاح پیمایش درختی معاونت برای توقف روی واحدهای سطح اول زیرمجموعه ریشه (شامل مدیر حوزه ریاست)، حذف فالبک نام فرد دیگر و مدیریت امن خطای رمزگشایی.",
+      },
+      {
+        category: "added",
+        text: "افزودن آیکون/فاوآیکون اختصاصی SVG سامانه ساختار سازمانی و جداسازی Iam__ClientSecret و PiiEncryption__Key در .env خارج از گیت.",
+      },
+    ],
+  },
   {
     version: "1.1.0",
     date: "۱۴۰۵/۰۹/۲۸",

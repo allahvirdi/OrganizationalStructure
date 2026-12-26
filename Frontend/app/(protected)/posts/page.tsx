@@ -137,17 +137,23 @@ function PostsContent() {
         </Box>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: 2, alignItems: "center" }}>
           <TextField
-            label="جستجو (کد/عنوان)"
+            label="جستجو بر اساس نام یا کد پست"
+            placeholder="مثال: کارشناس فناوری، حراست..."
             size="small"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setDraft(val);
+              setPage(0);
+              setSearchTerm(val.trim());
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 setPage(0);
-                setSearchTerm(draft);
+                setSearchTerm(draft.trim());
               }
             }}
-            sx={{ minWidth: 200 }}
+            sx={{ minWidth: 260 }}
           />
           <Autocomplete
             options={organizations.data ?? []}

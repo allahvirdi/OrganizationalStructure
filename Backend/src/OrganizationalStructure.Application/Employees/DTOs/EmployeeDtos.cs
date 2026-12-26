@@ -83,6 +83,11 @@ public sealed record EmployeeDto
     /// آیا فعال است؟
     /// </summary>
     public bool IsActive { get; init; }
+
+    /// <summary>
+    /// عناوین پست‌های سازمانی فعال منتسب به این پرسنل.
+    /// </summary>
+    public IReadOnlyList<string> PostTitles { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>

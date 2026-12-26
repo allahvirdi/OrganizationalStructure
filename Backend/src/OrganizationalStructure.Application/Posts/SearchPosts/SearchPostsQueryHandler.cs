@@ -46,12 +46,6 @@ public sealed class SearchPostsQueryHandler : IRequestHandler<SearchPostsQuery, 
             .AsNoTracking()
             .Where(p => scope.Contains(p.OrganizationId));
 
-        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
-        {
-            var term = request.SearchTerm.Trim();
-            query = query.Where(p => p.Code.Contains(term) || p.Title.Contains(term));
-        }
-
         if (request.IsActive.HasValue)
         {
             query = query.Where(p => p.IsActive == request.IsActive.Value);
@@ -66,6 +60,19 @@ public sealed class SearchPostsQueryHandler : IRequestHandler<SearchPostsQuery, 
         var depthMap = ComputeHierarchyDepths(allScopeNodes.Select(n => (n.Id, n.ParentId)));
 
         var filteredPosts = await query.ToListAsync(cancellationToken);
+
+        // جستجوی نرمال‌شده فارسی روی کد و عنوان پست (پوشش ي/ی، ك/ک و نیم‌فاصله)
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+        {
+            static string Norm(string? s) => string.IsNullOrWhiteSpace(s)
+                ? string.Empty
+                : s.Trim().Replace('ي', 'ی').Replace('ك', 'ک').Replace('\u200c', ' ').ToLowerInvariant();
+            var term = Norm(request.SearchTerm);
+            filteredPosts = filteredPosts
+                .Where(p => Norm(p.Code).Contains(term) || Norm(p.Title).Contains(term))
+                .ToList();
+        }
+
         var totalCount = filteredPosts.Count;
 
         var items = filteredPosts

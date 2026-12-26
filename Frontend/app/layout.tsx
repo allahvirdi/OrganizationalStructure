@@ -11,6 +11,11 @@ import ThemeRegistry from "../src/theme/ThemeRegistry";
 export const metadata: Metadata = {
   title: "سامانه ساختار سازمانی",
   description: "هسته مرجع مدیریت ساختار سازمانی",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

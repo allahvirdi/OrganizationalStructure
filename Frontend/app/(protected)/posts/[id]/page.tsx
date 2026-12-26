@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -42,7 +43,7 @@ import {
 import type { Responsibility } from "../../../../src/features/responsibilities/api";
 import { endResponsibilityAssignment } from "../../../../src/features/responsibilities/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchPosts } from "../../../../src/features/posts/api";
+import { fetchPostEmployees, fetchPosts } from "../../../../src/features/posts/api";
 import type { PostSummary } from "../../../../src/features/org-chart/api";
 import { postsQueryKey } from "../../../../src/features/posts/usePosts";
 import { Autocomplete, Tooltip } from "@mui/material";
@@ -140,6 +141,12 @@ function PostEditor({
   });
   const [assignError, setAssignError] = React.useState<string | null>(null);
   const [endingAssignment, setEndingAssignment] = React.useState(false);
+
+  // --- Assigned employees for this post ---
+  const postEmployeesQuery = useQuery({
+    queryKey: [...postsQueryKey, "employees", post.id],
+    queryFn: () => fetchPostEmployees(post.id, true),
+  });
 
   // --- Responsibility assignment ---
   const assignResponsibility = useAssignResponsibility();
@@ -326,6 +333,72 @@ function PostEditor({
               </Button>
             </Box>
           </Box>
+        </Paper>
+        <Paper sx={{ p: 3 }}>
+          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              پرسنل منتسب به این پست
+            </Typography>
+            <Chip
+              label={`${(postEmployeesQuery.data ?? []).length} نفر`}
+              size="small"
+              color="info"
+              variant="outlined"
+            />
+          </Box>
+          {postEmployeesQuery.isLoading && (
+            <Typography variant="body2" color="text.secondary">
+              در حال دریافت پرسنل...
+            </Typography>
+          )}
+          {postEmployeesQuery.isError && (
+            <Alert severity="error">
+              {(postEmployeesQuery.error as Error)?.message || "خطا در دریافت پرسنل منتسب به این پست."}
+            </Alert>
+          )}
+          {!postEmployeesQuery.isLoading && !postEmployeesQuery.isError && (postEmployeesQuery.data ?? []).length === 0 && (
+            <Typography variant="body2" color="text.secondary">
+              هیچ پرسنلی در حال حاضر به این پست منتسب نشده است.
+            </Typography>
+          )}
+          {!postEmployeesQuery.isLoading && !postEmployeesQuery.isError && (postEmployeesQuery.data ?? []).length > 0 && (
+            <Box sx={{ display: "grid", gap: 1 }}>
+              {(postEmployeesQuery.data ?? []).map((emp) => (
+                <Box
+                  key={emp.employeeId}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: 1,
+                    p: 1.5,
+                    borderRadius: 2,
+                    border: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {emp.fullName || "—"}
+                    </Typography>
+                    <Chip label={`کد پرسنلی: ${emp.personnelCode}`} size="small" variant="outlined" />
+                    {emp.isPrimary && (
+                      <Chip label="پست اصلی" size="small" color="success" />
+                    )}
+                  </Box>
+                  <Button
+                    component={Link}
+                    href={`/employees/${emp.employeeId}`}
+                    size="small"
+                    variant="text"
+                  >
+                    مشاهده پرسنل
+                  </Button>
+                </Box>
+              ))}
+            </Box>
+          )}
         </Paper>
         <Paper sx={{ p: 3 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }} gutterBottom>

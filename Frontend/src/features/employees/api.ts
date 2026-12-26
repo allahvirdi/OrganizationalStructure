@@ -17,6 +17,7 @@ export interface Employee {
   pezhvakIsActive?: boolean | null;
   userId?: string | null;
   isActive: boolean;
+  postTitles?: string[];
 }
 
 /** انتساب پرسنل به پست. */

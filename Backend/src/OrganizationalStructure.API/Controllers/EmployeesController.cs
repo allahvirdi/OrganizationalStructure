@@ -253,6 +253,18 @@ public sealed class EmployeesController : ApiControllerBase
         var result = await _sender.Send(new GetDeputyByNationalCodeQuery(nationalCode), cancellationToken);
         return HandleResult(result);
     }
+
+    /// <summary>
+    /// دریافت فهرست معاونت‌ها و واحدهای مستقل سطح اول زیرمجموعه ریشه (شامل مدیر حوزه ریاست) برای یکپارچه‌سازی با برنامه عملیاتی.
+    /// </summary>
+    [HttpGet("/api/v1/posts/deputies")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(IReadOnlyList<OrgDeputyUnitDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<OrgDeputyUnitDto>>> GetDeputies(CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new GetDeputiesListQuery(), cancellationToken);
+        return HandleResult(result);
+    }
 }
 
 /// <summary>

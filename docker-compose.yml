@@ -10,10 +10,10 @@ services:
       ASPNETCORE_URLS: "http://+:5197"
       ASPNETCORE_HTTP_PORTS: "5197"
       ConnectionStrings__OrganizationalStructureDb: "Server=enterprise-iam-db,1433;Database=OrgStructureDb;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;Encrypt=False"
-      PiiEncryption__Key: "lzpYTCNyGKz7dlRCg25LYzOWrd2maQ7PRLjOdDoY5e0="
+      PiiEncryption__Key: "${PII_ENCRYPTION_KEY:-lzpYTCNyGKz7dlRCg25LYzOWrd2maQ7PRLjOdDoY5e0=}"
       Iam__BaseAddress: "http://enterprise-iam-backend:5000"
       Iam__ClientId: "personnel-bff"
-      Iam__ClientSecret: "DEV_ONLY_personnel_bff_secret_change_me_2026"
+      Iam__ClientSecret: "${IAM_CLIENT_SECRET:-DEV_ONLY_personnel_bff_secret_change_me_2026}"
       Iam__TimeoutSeconds: "10"
     ports:
       - "5197:5197"

@@ -30,6 +30,7 @@ const pageSize = 10;
 
 /** فیلترهای اعمال‌شده روی پرس‌وجوی فهرست. */
 interface AppliedFilters {
+  searchTerm?: string;
   personnelCode?: string;
   nationalCode?: string;
   organizationId?: string;
@@ -48,6 +49,7 @@ export default function EmployeesPage() {
 
 function EmployeesContent() {
   const [page, setPage] = React.useState(0);
+  const [nameDraft, setNameDraft] = React.useState("");
   const [personnelCodeDraft, setPersonnelCodeDraft] = React.useState("");
   const [nationalCodeDraft, setNationalCodeDraft] = React.useState("");
   const [organizationFilter, setOrganizationFilter] =
@@ -59,6 +61,7 @@ function EmployeesContent() {
   const organizations = useOrganizations({ searchTerm: organizationSearchTerm });
 
   const employeesQuery = useEmployees({
+    searchTerm: applied.searchTerm || undefined,
     personnelCode: applied.personnelCode || undefined,
     nationalCode: applied.nationalCode || undefined,
     organizationId: applied.organizationId || undefined,
@@ -69,6 +72,7 @@ function EmployeesContent() {
   const applyFilters = () => {
     setPage(0);
     setApplied({
+      searchTerm: nameDraft.trim() || undefined,
       personnelCode: personnelCodeDraft.trim() || undefined,
       nationalCode: nationalCodeDraft.trim() || undefined,
       organizationId: organizationFilter?.id,
@@ -76,6 +80,7 @@ function EmployeesContent() {
   };
 
   const resetFilters = () => {
+    setNameDraft("");
     setPersonnelCodeDraft("");
     setNationalCodeDraft("");
     setOrganizationFilter(null);
@@ -110,6 +115,16 @@ function EmployeesContent() {
               alignItems: "center",
             }}
           >
+            <TextField
+              label="نام و نام خانوادگی"
+              size="small"
+              sx={{ minWidth: 200 }}
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") applyFilters();
+              }}
+            />
             <TextField
               label="کد پرسنلی"
               size="small"
@@ -160,7 +175,7 @@ function EmployeesContent() {
         </Paper>
         {employeesQuery.isError && (
           <Alert severity="error" sx={{ mb: 2 }}>
-            خطا در دریافت فهرست پرسنل.
+            {(employeesQuery.error as Error)?.message || "خطا در دریافت فهرست پرسنل."}
           </Alert>
         )}
         <TableContainer component={Paper} variant="outlined">
@@ -169,6 +184,7 @@ function EmployeesContent() {
               <TableRow>
                 <TableCell sx={{ fontWeight: 700 }}>کد پرسنلی</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>نام و نام خانوادگی</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>پست‌های سازمانی</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>کد ملی</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>سازمان</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>وضعیت</TableCell>
@@ -186,7 +202,7 @@ function EmployeesContent() {
               {(employeesQuery.data?.items ?? []).length === 0 &&
                 !employeesQuery.isLoading && (
                   <TableRow>
-                    <TableCell colSpan={6} align="center">
+                    <TableCell colSpan={7} align="center">
                       <Typography
                         variant="body2"
                         color="text.secondary"
@@ -228,17 +244,38 @@ function EmployeeRow({
     lastName: string;
     nationalCode: string;
     isActive: boolean;
+    postTitles?: string[];
   };
   canViewSensitive: boolean;
 }) {
   const setStatus = useSetEmployeeStatus(employee.id);
   const [error, setError] = React.useState<string | null>(null);
+  const posts = employee.postTitles ?? [];
 
   return (
     <TableRow hover>
       <TableCell>{employee.personnelCode}</TableCell>
       <TableCell>
         {employee.firstName} {employee.lastName}
+      </TableCell>
+      <TableCell>
+        {posts.length > 0 ? (
+          <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+            {posts.map((title, idx) => (
+              <Chip
+                key={`${employee.id}-${idx}-${title}`}
+                label={title}
+                size="small"
+                color={idx === 0 ? "primary" : "default"}
+                variant="outlined"
+              />
+            ))}
+          </Box>
+        ) : (
+          <Typography variant="caption" color="text.secondary">
+            بدون پست فعال
+          </Typography>
+        )}
       </TableCell>
       <TableCell>{maskSensitive(employee.nationalCode, canViewSensitive)}</TableCell>
       <TableCell>

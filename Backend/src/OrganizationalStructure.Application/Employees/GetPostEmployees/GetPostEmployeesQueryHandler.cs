@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using OrganizationalStructure.Application.Common;
@@ -45,30 +46,41 @@ public sealed class GetPostEmployeesQueryHandler
             query = query.Where(x => x.Assignment.ToDate == null);
         }
 
-        var rawItems = await query
-            .OrderBy(x => x.Employee.PersonnelCode)
-            .Select(x => new
-            {
-                x.Employee.Id,
-                x.Employee.PersonnelCode,
-                x.Employee.FirstName,
-                x.Employee.LastName,
-                x.Assignment.FromDate,
-                x.Assignment.ToDate,
-                x.Assignment.IsPrimary
-            })
-            .ToListAsync(cancellationToken);
-
-        var items = rawItems.Select(x => new PostEmployeeDto
+        try
         {
-            EmployeeId = x.Id,
-            PersonnelCode = x.PersonnelCode,
-            FullName = $"{x.FirstName} {x.LastName}".Trim(),
-            FromDate = x.FromDate,
-            ToDate = x.ToDate,
-            IsPrimary = x.IsPrimary
-        }).ToList();
+            var rawItems = await query
+                .OrderBy(x => x.Employee.PersonnelCode)
+                .Select(x => new
+                {
+                    x.Employee.Id,
+                    x.Employee.PersonnelCode,
+                    x.Employee.FirstName,
+                    x.Employee.LastName,
+                    x.Assignment.FromDate,
+                    x.Assignment.ToDate,
+                    x.Assignment.IsPrimary
+                })
+                .ToListAsync(cancellationToken);
 
-        return Result<IReadOnlyList<PostEmployeeDto>>.Success(items);
+            var items = rawItems.Select(x => new PostEmployeeDto
+            {
+                EmployeeId = x.Id,
+                PersonnelCode = x.PersonnelCode,
+                FullName = $"{x.FirstName} {x.LastName}".Trim(),
+                FromDate = x.FromDate,
+                ToDate = x.ToDate,
+                IsPrimary = x.IsPrimary
+            }).ToList();
+
+            return Result<IReadOnlyList<PostEmployeeDto>>.Success(items);
+        }
+        catch (CryptographicException)
+        {
+            return Result<IReadOnlyList<PostEmployeeDto>>.Failure(
+                new Error(
+                    "Employee.DecryptionFailed",
+                    "کلید رمزگشایی اطلاعات پرسنل (PiiEncryption__Key) با داده‌های پایگاه داده مطابقت ندارد.",
+                    ErrorType.Validation));
+        }
     }
 }

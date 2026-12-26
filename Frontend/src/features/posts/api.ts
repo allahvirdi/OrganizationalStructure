@@ -53,6 +53,28 @@ export function fetchPosts(input: {
   });
 }
 
+/** پرسنل منتسب به پست. */
+export interface PostEmployeeItem {
+  employeeId: string;
+  personnelCode: string;
+  fullName: string;
+  fromDate?: string | null;
+  toDate?: string | null;
+  isPrimary: boolean;
+}
+
+/**
+ * دریافت پرسنل منتسب به یک پست.
+ */
+export function fetchPostEmployees(
+  postId: string,
+  onlyActive = true,
+): Promise<PostEmployeeItem[]> {
+  return apiFetch<PostEmployeeItem[]>(`/api/v1/posts/${postId}/employees`, {
+    query: { onlyActive },
+  });
+}
+
 /**
  * دریافت پست با شناسه.
  */
